@@ -1,0 +1,35 @@
+.pw{font:15px/1.6 system-ui,sans-serif;color:#24323b;overflow-wrap:anywhere;min-width:0;margin:14px auto 24px}
+.pw *{box-sizing:border-box}
+.pw .pw-bar,.pw .pw-foot,.pw .pw-actions{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}
+.pw .pw-kicker{font-size:13px;font-weight:650;color:#5346dc;letter-spacing:.04em}
+.pw .pw-bar{margin:0 0 14px}
+.pw .pw-actions{justify-content:flex-start}
+.pw :is(button,input,select,textarea){font:inherit;font-size:14px;color:inherit;background:white;border:1px solid #bac5ca;border-radius:7px;padding:8px 12px;max-width:100%}
+.pw :is(button,select){cursor:pointer}
+.pw button:hover{background:#edf2f4}
+.pw button:focus-visible,.pw input:focus-visible{outline:3px solid #aba4ff}
+.pw button[aria-pressed=true],.pw button.pw-primary{color:white;background:#5346dc;border-color:#5346dc}
+.pw button:disabled{opacity:.4;cursor:default}
+.pw .pw-screen{background:white;border:1px solid #dbe0ec;border-radius:13px;overflow:hidden}
+.pw .pw-top{padding:11px 19px;background:#f6f7fd;color:#51616d;font-size:13px;border-bottom:1px solid #ccd5db;display:flex;align-items:center;gap:13px}
+.pw .pw-top:before{content:'● ● ●';font-size:10px;color:#92a1aa}
+.pw .pw-work{padding:clamp(14px,3vw,32px)}
+.pw .pw-title{font-weight:700;font-size:23px;letter-spacing:.01em}
+.pw .pw-scroll{overflow:auto;margin:16px 0}
+.pw table{border-collapse:collapse;width:100%;font-size:14px;text-align:left}
+.pw td,.pw th{padding:14px 12px;border-bottom:1px solid #dbe3e7;min-width:96px}
+.pw th{background:#f6f7fd;color:#52626c;font-weight:550}
+.pw td:first-child,.pw th:first-child{min-width:36px;width:36px}
+.pw input[type=checkbox]{margin:0;accent-color:#5346dc;width:16px;height:16px}
+.pw tr:has(input:checked){background:#efedff}
+.pw .pw-quiet{font-size:13px;color:#566774}
+.pw .pw-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:18px 26px;margin:22px 0}
+.pw label{display:grid;gap:6px;color:#54636d;font-size:14px}
+.pw .pw-notes{background:#f4f3ff;border:1px solid #dad5ff;border-radius:11px;margin:16px 0;padding:16px 20px}
+.pw .pw-notes strong{display:block;color:#4e41c1;font-size:13px;margin-bottom:5px}
+.pw .pw-message{background:#f1f4f6;border:1px dashed #a7b4bc;padding:18px;border-radius:8px;margin:16px 0}
+.pw .pw-empty{text-align:center;padding:48px 0}
+.pw .pw-empty button{display:block;margin:16px auto 0}
+.pw .pw-feedback{margin:12px 0 0;font-size:14px}
+.pw textarea{display:block;width:100%;margin:10px 0;resize:vertical}
+.pw .pw-copy{color:#4e41c1;font-size:13px}

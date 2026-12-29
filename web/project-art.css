@@ -1,0 +1,55 @@
+.pa-landscape {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 408/112;
+  pointer-events: none;
+}
+.pa-directory .pa-landscape + .br-project-label {
+  padding: 14px 16px 12px;
+  background: white;
+  color: #7264d0;
+  border-bottom: 1px solid #eff0f5;
+}
+.pa-directory .pa-landscape + .br-project-label > .ant-typography {
+  font-size: 15px;
+  min-width: 0;
+}
+.wsp-modal.wsp-create-modal .wsp-wrap {
+  height: auto;
+  max-height: calc(100dvh - 144px);
+  min-height: 280px;
+}
+.wsp-create-modal .wsp-page {
+  flex: auto;
+  padding: 18px 24px 22px;
+}
+.wsp-create-modal .wsp-create {
+  max-width: none;
+}
+.wsp-create .ant-form-item {
+  margin-bottom: 18px;
+}
+.wsp-create :is(.ant-input-affix-wrapper, .ant-input:not(.ant-input-affix-wrapper input)) {
+  min-height: 38px;
+}
+.wsp-create-banner {
+  background: #f7f8fc;
+  padding: 10px;
+  border-radius: 12px;
+  margin-bottom: 18px;
+}
+.wsp-create-banner .pa-landscape {
+  flex: 0 0 112px;
+  width: 112px;
+  height: 64px;
+  border-radius: 8px;
+}
+.wsp-create-banner .ant-typography-secondary {
+  font-size: 13px;
+}
+.wsp-create-actions {
+  border-top: 1px solid #eeeff5;
+  margin-top: 4px;
+  padding-top: 18px;
+}

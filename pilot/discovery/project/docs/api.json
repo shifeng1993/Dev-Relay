@@ -1,0 +1,5 @@
+{
+  "export":"POST /alarms/export 接受 1 至 100 个告警编号。只向巡检员和主管返回编号、标题。服务端不负责文件编码。",
+  "preference":"GET /preferences/:user 按账号读取偏好。当前版本没有保存看板折叠状态的写接口。",
+  "reopen":"POST /tickets/:id/reopen 由服务端判定角色及状态。成功后状态变为待处理，追加审计记录。"
+}

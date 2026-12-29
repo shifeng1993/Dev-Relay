@@ -1,0 +1,4 @@
+[
+  {"repository":"git.example/team/base-web","branch":"release/15","projectVersion":"R15"},
+  {"repository":"git.example/team/base-server","branch":"release/15","projectVersion":"R15"}
+]

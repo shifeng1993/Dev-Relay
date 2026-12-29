@@ -1,0 +1,39 @@
+.ui-frames {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+  gap: 20px;
+}
+.ui-frame {
+  overflow: hidden;
+}
+.ui-frame .ant-card-body {
+  padding: 14px 16px;
+}
+.ui-frame .ant-card-body > .ant-typography {
+  font-size: 12px;
+  margin-top: 6px;
+}
+.ui-thumb,
+.ui-preview {
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  background: #f2f4fa;
+}
+.ui-thumb {
+  height: 195px;
+  padding: 14px;
+  overflow: hidden;
+}
+.ui-preview {
+  height: 64vh;
+  padding: 10px;
+}
+.ui-thumb img {
+  max-height: 165px;
+  object-fit: contain;
+}
+.ui-preview img {
+  max-height: 60vh;
+  object-fit: contain;
+}

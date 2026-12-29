@@ -1,0 +1,202 @@
+.journey .jc-slot,
+.journey .jc-parts {
+  display: contents;
+}
+.journey.pw .jc-button.ant-btn {
+  height: auto;
+  white-space: normal;
+  font: inherit;
+  font-size: 13px;
+}
+.journey.pw .j-rail > .jc-slot > button {
+  display: block;
+  width: 100%;
+  margin: 10px 0;
+}
+.journey .j-rail:not([data-panel='list']) > .jc-slot > :is(.j-new, button.j-light),
+.journey .j-rail:not([data-panel='detail']) > .jc-slot > button.j-clear {
+  display: none;
+}
+.journey.pw .j-actions button.ant-btn {
+  height: auto;
+  line-height: 1.45;
+  font-size: 14px;
+  white-space: normal;
+}
+.journey.pw .j-actions button.ant-btn.j-light {
+  background: white;
+  border: 1px solid #d9deea;
+  color: var(--ink);
+}
+.journey.pw .j-actions button.ant-btn.j-primary {
+  background: var(--brand);
+  border: 1px solid transparent;
+  color: white;
+}
+.journey.pw .j-screen[data-kit='yes'] .j-actions button.ant-btn.j-primary {
+  background: var(--kit-color, var(--brand));
+  color: var(--kit-text, #fff);
+}
+.journey.pw .j-actions button.ant-btn.j-light:not(:disabled):hover {
+  background: var(--wash);
+  color: var(--brand);
+}
+.journey.pw .jc-button.j-new {
+  background: var(--brand);
+  color: white;
+}
+.journey.pw .jc-button.j-clear {
+  color: var(--brand);
+}
+.journey.pw .jc-button.j-chip {
+  background: var(--brand);
+  color: white;
+}
+.journey.pw .j-point-list .jc-button.j-point {
+  display: grid;
+  gap: 3px 9px;
+  background: #f7f8fb;
+}
+.journey.pw .j-point-list .jc-button.j-point[aria-pressed='true'] {
+  background: var(--wash);
+  color: var(--ink);
+}
+.journey.pw .jc-button.j-pin {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid white;
+  border-radius: 50% 50% 50% 5px;
+  background: var(--brand);
+  color: white;
+  font: 650 12px/1 system-ui;
+  padding: 0;
+  box-shadow: 0 2px 6px #15397240;
+}
+.journey.pw .jc-button.j-pin.j-unsent.empty {
+  background: white;
+  border: 2px dashed #644dcf;
+  color: #5635bb;
+}
+.journey.pw .jc-button.j-pin[data-state='waiting'] {
+  background: #bb640d;
+}
+.journey.pw .jc-button.j-pin:is([data-state='question'], [data-state='conflict']) {
+  background: #c94361;
+}
+.journey.pw .jc-button.j-pin.answered {
+  background: #138267;
+}
+.journey.pw .jc-button.j-pin:is(:hover, :focus-visible, .active) {
+  background: #163f89;
+  color: white;
+  box-shadow:
+    0 0 0 4px #408bff33,
+    0 3px 8px #1642783b;
+  z-index: 5;
+}
+.journey.pw .j-fields label:has(.ant-select) {
+  min-width: 0;
+}
+.journey.pw .j-fields .ant-select {
+  width: 100%;
+  height: 40px;
+  min-width: 0;
+}
+.journey.pw :is(.j-fields, .voice-parts, .trace-foot) .ant-select input.ant-select-selection-search-input {
+  border: 0;
+  background: none;
+  margin: 0;
+  padding: 0;
+  box-shadow: none;
+  height: 100%;
+  min-height: 0;
+}
+.journey.pw .j-screen[data-kit='yes'] .j-fields .ant-select-selector {
+  border-radius: var(--kit-radius, 9px);
+}
+.journey.pw .j-scroll .jc-table .ant-table-cell {
+  background: inherit;
+  transition: none;
+}
+.journey.pw .j-scroll .jc-table thead tr {
+  background: #f7f8fc;
+}
+.journey.pw .j-scroll .jc-table .ant-table-cell::before {
+  display: none;
+}
+.journey.pw .j-scroll .jc-table .ant-checkbox-checked .ant-checkbox-inner {
+  background: var(--kit-color, var(--brand));
+  border-color: var(--kit-color, var(--brand));
+}
+.journey.pw .j-scroll .jc-table .ant-checkbox-input {
+  opacity: 0;
+  position: absolute;
+  inset: 0;
+}
+.journey.pw .trace-foot .ant-slider {
+  flex: 1;
+  min-width: 65px;
+}
+.journey.pw .trace-foot .ant-select {
+  width: 74px;
+}
+.journey.pw .trace-foot button.ant-btn {
+  height: auto;
+}
+.journey.pw .trace-tools .jc-slot:last-child button {
+  margin-left: auto;
+}
+.journey.pw .split-row .ant-select {
+  width: 128px;
+  font-size: 12px;
+}
+.journey.pw .split-toggle .ant-checkbox-wrapper {
+  display: inline-flex;
+  align-items: center;
+}
+.journey.pw .j-screen .jc-slot > .studio-icon {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  z-index: 1;
+  color: var(--muted);
+  pointer-events: none;
+}
+.journey.pw .ant-select .studio-icon {
+  display: none;
+}
+.journey.pw .j-screen .jc-table .ant-checkbox-wrapper {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  line-height: 1;
+  gap: 0;
+}
+.journey.pw .j-screen .jc-table .ant-checkbox-wrapper::after {
+  display: none;
+}
+.journey.pw .j-screen .jc-table :is(th, td).ant-table-cell {
+  vertical-align: middle;
+}
+.journey.pw .j-screen[data-cards='no'] .jc-table th.ant-table-cell {
+  padding-block: 10px;
+}
+.journey.pw .j-screen[data-cards='no'][data-density=''] .jc-table td.ant-table-cell,
+.journey.pw .j-screen[data-cards='no'][data-density='normal'] .jc-table td.ant-table-cell {
+  padding-block: 13px;
+}
+.journey.pw .j-screen[data-cards='yes'] .jc-table td.ant-table-cell {
+  padding: 0;
+  border: none;
+}
+.journey.pw .j-screen[data-cards='yes'] .jc-table .ant-table-cell[data-mark]::before {
+  display: block;
+  position: static;
+  width: auto;
+  height: auto;
+  transform: none;
+  background: none;
+}

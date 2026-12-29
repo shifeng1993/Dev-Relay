@@ -1,0 +1,164 @@
+.journey.pw .art[open]:not(.linking) {
+  grid-template-columns: minmax(0, 1fr) clamp(326px, 25vw, 390px);
+}
+.journey.pw .art .art-aside {
+  padding: 18px 20px;
+  scrollbar-gutter: stable;
+}
+.journey.pw .art .art-aside h3 {
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.cp {
+  margin: 22px 0 16px;
+}
+.cp-box {
+  padding: 8px;
+  background: #fff;
+  border: 1px solid #dcdfe9;
+  border-radius: 16px;
+  box-shadow: 0 2px 10px #20264908;
+  transition:
+    border-color 0.16s,
+    box-shadow 0.16s;
+}
+.cp-box:focus-within,
+.cp-box.cp-over {
+  border-color: #aba3ec;
+  box-shadow:
+    0 0 0 2px #6152e70d,
+    0 3px 12px #20264909;
+}
+.cp-box.cp-over {
+  background: #f7f6ff;
+}
+.journey.pw :is(.bs-input, .art) .cp-box textarea.ant-input {
+  display: block;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 4px 0 6px;
+  margin: 0;
+  background: transparent;
+  color: #212539;
+  caret-color: #5646dc;
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  resize: none;
+  font-size: 14px;
+  line-height: 24px;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
+}
+.cp-box textarea.ant-input::placeholder {
+  color: #81889d;
+}
+.cp-photo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #f6f7fb;
+  padding: 6px;
+  border-radius: 10px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  color: #3c455d;
+}
+.cp-photo img {
+  width: 54px;
+  height: 42px;
+  object-fit: contain;
+  background: white;
+  border-radius: 6px;
+}
+.cp-photo small {
+  display: block;
+  color: #747d92;
+  font-size: 11px;
+}
+.cp-photo .ant-btn {
+  margin-left: auto;
+}
+.cp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin-top: 12px;
+}
+.cp-row .ant-upload-select.ant-upload {
+  display: flex;
+}
+.is-react .cv-root .bs-side .cp-row .ant-btn,
+.journey.pw .art .cp-row .ant-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  padding: 0;
+  border-radius: 50%;
+}
+.is-react .cv-root .bs-side .cp-row :is(.cp-submit, .cp-attach).ant-btn,
+.journey.pw .art .cp-row :is(.cp-submit, .cp-attach).ant-btn {
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+}
+.journey.pw .cp-row .cp-attach.ant-btn {
+  background: #f2f4f8;
+  color: #495368;
+}
+.cp-voice-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-right: auto;
+  font-size: 11px;
+  color: #767e93;
+  white-space: nowrap;
+}
+.cp-voice-hint kbd {
+  font: 500 10px/15px system-ui;
+  border: 1px solid #dce0ed;
+  border-radius: 4px;
+  padding: 0 4px;
+}
+.cp-box:has([data-dictating='yes']) .cp-voice-hint {
+  color: #c33354;
+}
+.journey.pw .art .cp-submit.ant-btn:not(:disabled) {
+  background: #5746e8;
+  color: white;
+}
+.journey.pw .art .cp-submit.ant-btn:not(:disabled):hover {
+  background: #4333c7;
+}
+.is-react .cv-root .bs-side .cp-row .cp-submit:disabled {
+  opacity: 1;
+  color: #fff;
+  background: #bcb9e1;
+}
+.cp-footnote,
+.cp-error {
+  font-size: 11px;
+  line-height: 1.55;
+  color: #70798d;
+  overflow-wrap: anywhere;
+  margin-top: 7px;
+  text-align: center;
+}
+.cp-error {
+  font-size: 12px;
+  color: #b34429;
+}
+.journey.pw .art .cp-manual {
+  border-top: 1px solid #e7eaf2;
+  padding-top: 6px;
+}
+.journey.pw .art .art-tip:not(:empty) {
+  background: #fff5e6;
+  padding: 10px;
+  border-radius: 8px;
+  position: sticky;
+  bottom: 0;
+}

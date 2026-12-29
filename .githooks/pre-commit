@@ -1,0 +1,23 @@
+#!/usr/bin/env node
+const {execFileSync, spawnSync} = require('node:child_process')
+const {existsSync} = require('node:fs')
+const {resolve} = require('node:path')
+const git = (...args) => execFileSync('git', args, {encoding:'utf8', maxBuffer:16*1024*1024})
+const stop = message => { console.error(message); process.exit(1) }
+
+// Check the index, including forced adds, binary files and rename destinations.
+const paths = git('diff','--cached','--no-renames','--diff-filter=ACMRT','--name-only','-z').split('\0').filter(Boolean)
+const local = /(^|\/)(?:\.env(?:\..*)?|\.npmrc|(?:login|credentials|directory|agents|routes|team|channels)\.json|id_(?:rsa|dsa|ecdsa|ed25519)|[^/]*\.(?:pem|key|p12|pfx|jks|bundle|sqlite3?|db)(?:-wal|-shm|-journal)?)$/i
+const generated = /^(?:dist|offline|ip-https\/(?:private|server\.[^/]+))\/|(^|\/)(?:\.patrol-agents-21|\.runtime|node_modules)\//i
+for (const path of paths) {
+  if (path === 'pilot/discovery/project/team.json' || /(^|\/)\.env\.example$/.test(path)) continue
+  if (local.test(path) || generated.test(path)) stop('提交已阻止，请移除本地配置或运行数据 ' + JSON.stringify(path))
+}
+
+const binary = process.platform === 'win32' ? 'gitleaks.exe' : 'gitleaks'
+const tool = resolve(git('rev-parse','--git-path','dev-relay-tools/'+binary).trim())
+const scan = spawnSync(existsSync(tool) ? tool : binary, [
+  'git','--pre-commit','--staged','--config','.gitleaks.toml','--redact=100','--no-banner','--no-color',
+], {stdio:'inherit'})
+if (scan.error?.code === 'ENOENT') stop('请先安装 Gitleaks 8.24.3 或更高的 8.x 版本，再提交。')
+if (scan.status !== 0) stop('提交已阻止，请检查暂存内容并确认 Gitleaks 扫描成功。')

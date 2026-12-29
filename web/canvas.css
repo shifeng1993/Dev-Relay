@@ -1,0 +1,870 @@
+/* Live desktop workspace. The offline renderer keeps the original stylesheet. */
+.journey.pw.canvas.is-react {
+  --ink: #1b2030;
+  --muted: #697287;
+  --brand: #5746e8;
+  --wash: #f0efff;
+  --line: #e5e7ee;
+  display: block;
+  height: calc(100dvh - 56px);
+  min-height: 0;
+  margin: 0;
+  overflow: hidden;
+}
+.is-react .cv-root {
+  --rail: 232px;
+  height: 100%;
+  display: grid;
+  grid-template-columns: var(--rail) minmax(0, 1fr);
+  transition: grid-template-columns 0.18s ease;
+}
+.is-react.compact .cv-root {
+  grid-template-columns: 0 minmax(0, 1fr);
+}
+.is-react.narrating .cv-root {
+  --rail: clamp(266px, 21vw, 328px);
+}
+.is-react .cv-slot {
+  display: contents;
+}
+.is-react .cv-root .ant-btn {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  font-size: 13px;
+  color: #465064;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  gap: 7px;
+  font-weight: 500;
+  transition:
+    color 0.13s,
+    background-color 0.13s,
+    scale 0.1s;
+}
+.is-react .cv-root .ant-btn:not(:disabled):hover {
+  color: var(--brand);
+  background: #f1f1fb;
+}
+.is-react .cv-root .ant-btn:active {
+  scale: 0.96;
+}
+.is-react .cv-root svg {
+  flex: none;
+  pointer-events: none;
+}
+.is-react .cv-root .ant-btn[hidden] {
+  display: none !important;
+}
+.is-react .cv-root .canvas-side {
+  width: var(--rail);
+  z-index: 1;
+  display: flex;
+  overflow: hidden;
+  padding: 0;
+  background: white;
+  transition: opacity 0.16s;
+  border-right: 1px solid var(--line);
+}
+.is-react.compact .cv-root .canvas-side {
+  opacity: 0;
+  pointer-events: none;
+}
+.is-react .cv-root .canvas-side .cv-intro {
+  padding: 16px 16px 12px;
+  border: 0;
+}
+.is-react .cv-intro small {
+  color: #777d92;
+  font: 500 11px/1.5 system-ui;
+}
+.is-react .cv-intro h2 {
+  font-size: 16px;
+  margin: 5px 0 3px;
+  overflow-wrap: anywhere;
+}
+.is-react .cv-intro .j-muted,
+.is-react .cv-intro .j-changed {
+  font-size: 12px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.is-react .cv-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  gap: 4px;
+  padding: 0 10px;
+}
+.is-react .cv-tabs .ant-btn {
+  height: 38px;
+  flex: 1;
+  padding: 0;
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+.is-react .cv-tabs .ant-btn[aria-pressed='true'] {
+  color: var(--brand);
+  border-color: var(--brand);
+  font-weight: 610;
+}
+.is-react .cv-tabs small {
+  font-size: 11px;
+  color: inherit;
+  border-radius: 5px;
+  background: #8b8ca018;
+  padding: 0 5px;
+}
+.is-react .cv-pages,
+.is-react .cv-comments {
+  flex: 1;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 10px;
+  min-height: 0;
+}
+.is-react .cv-root .canvas-nav {
+  margin: 0 0 10px;
+}
+.is-react .canvas-nav .ant-btn {
+  height: auto;
+  gap: 10px;
+  padding: 8px;
+  justify-content: start;
+  margin: 0 0 2px;
+}
+.is-react .canvas-nav .ant-btn[aria-current='page'] {
+  background: var(--wash);
+  color: var(--brand);
+  font-weight: 610;
+}
+.is-react .canvas-nav .ant-btn > span:nth-child(2) {
+  overflow: hidden;
+  white-space: normal;
+  word-break: break-word;
+}
+.is-react .canvas-nav .mini-sheet {
+  height: 33px;
+  width: 46px;
+  gap: 2px;
+}
+.is-react .cv-pages .cv-layers {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.is-react .cv-layers .ant-btn {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 4px 9px;
+}
+.is-react .cv-root .cv-section {
+  font-weight: 610;
+  font-size: 12px;
+  color: var(--ink);
+}
+.is-react .cv-section svg:last-child {
+  margin-left: auto;
+  transition: rotate 0.15s;
+}
+.is-react .cv-section[aria-expanded='false'] svg:last-child {
+  rotate: -90deg;
+}
+.is-react .cv-root .cv-layer {
+  padding-left: 20px;
+  font-size: 12px;
+  color: #525e72;
+}
+.is-react .cv-layer svg {
+  color: #8c95a6;
+}
+.is-react .cv-layer span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.is-react .cv-layer[aria-pressed='true'] {
+  color: var(--brand);
+  background: var(--wash);
+}
+.is-react .cv-root .cv-help {
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  height: 44px;
+  padding: 0 18px;
+  justify-content: flex-start;
+  color: var(--muted);
+}
+.is-react .cv-comments .j-points {
+  border: 0;
+  margin: 0;
+}
+.is-react .cv-comments .j-points summary {
+  display: none;
+}
+.is-react .cv-empty {
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+  align-items: center;
+  gap: 6px;
+  margin-top: 36px;
+  color: #6e7990;
+  font-size: 13px;
+}
+.is-react .cv-empty span {
+  font-size: 12px;
+}
+.cv-keys div {
+  display: flex;
+  justify-content: space-between;
+  gap: 30px;
+  line-height: 30px;
+  align-items: center;
+}
+.cv-keys kbd {
+  font: 12px/20px system-ui;
+  color: #505a72;
+  background: #f7f8fa;
+  border-radius: 5px;
+  border: 1px solid #e5e7ee;
+  padding: 0 6px;
+}
+.is-react .canvas-right {
+  background-image: radial-gradient(circle, #d0d4df 0.8px, transparent 1px);
+  background-color: #f3f4f8;
+  background-size: 18px 18px;
+}
+.is-react .cv-root .j-head {
+  height: 50px;
+  flex: none;
+  gap: 12px;
+  padding: 0 14px;
+  background: white;
+  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+}
+.is-react .cv-root .canvas-location,
+.is-react .cv-root .canvas-zoom {
+  display: flex;
+  gap: 6px;
+  flex: 0 1 auto;
+}
+.is-react .cv-root .canvas-zoom {
+  flex: none;
+}
+.is-react .canvas-location > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  padding-left: 5px;
+  color: var(--ink);
+}
+.is-react .canvas-location small {
+  white-space: nowrap;
+  color: #828a9d;
+  font-size: 11px;
+  letter-spacing: 0;
+  margin-left: 3px;
+}
+.is-react .cv-root .canvas-zoom .device-choice {
+  width: 105px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  height: 32px;
+}
+.is-react .cv-root .device-choice:hover {
+  background: #f5f5fb;
+}
+.cv-device {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 510;
+  color: #4d5870;
+}
+.is-react .cv-root .canvas-zoom .art-open {
+  color: var(--brand);
+  background: #f2f1ff;
+  padding: 0 10px;
+}
+.is-react .cv-root .scale-control {
+  gap: 1px;
+  box-shadow: none;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  margin-left: 4px;
+  padding-left: 9px;
+  border-left: 1px solid var(--line);
+}
+.is-react .cv-root .scale-control .ant-btn {
+  font-size: 12px;
+  padding: 0 8px;
+}
+.is-react .scale-control .ant-btn:nth-child(2) {
+  min-width: 51px;
+}
+.is-react .cv-root .scale-control .canvas-fit {
+  gap: 6px;
+}
+.is-react .cv-root .tool-dock {
+  padding: 10px 0 18px;
+}
+.is-react .cv-root .j-modes {
+  box-shadow:
+    0 8px 28px #30345115,
+    0 1px 4px #3034510a;
+  flex-wrap: nowrap;
+  width: auto;
+}
+.is-react .cv-root .j-modes .ant-btn {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  flex-direction: row;
+}
+.is-react .cv-root .j-modes .ant-btn[aria-pressed='true'] {
+  background: var(--brand);
+  color: white;
+}
+.is-react .cv-root .j-modes .talk-flow {
+  color: var(--brand);
+}
+.is-react .cv-root .j-modes .talk-flow[aria-pressed='true'] {
+  background: #ca3852;
+  color: white;
+}
+.is-react .cv-root .j-line:not(:empty) {
+  margin: 4px auto;
+  max-width: 90%;
+  max-height: 76px;
+  overflow: auto;
+  box-shadow: 0 2px 12px #1b224809;
+  color: #344054;
+  border-radius: 10px;
+  flex: none;
+}
+.is-react .cv-root .j-rail:not([hidden]),
+.is-react .cv-root .j-line:not(:empty),
+.is-react .cv-root .cv-pages:not([hidden]),
+.is-react .cv-root .cv-comments:not([hidden]),
+.is-react .cv-root .tool-dock {
+  animation: cv-in 0.16s ease-out;
+}
+@keyframes cv-in {
+  from {
+    opacity: 0.35;
+    translate: 0 4px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+.is-react.narrating .cv-root :is(.cv-tabs, .cv-comments, .cv-help, .cv-layers, .cv-intro .j-muted) {
+  display: none;
+}
+.is-react.narrating .cv-root .cv-pages {
+  display: block !important;
+  flex: 0 1 auto;
+  max-height: 30%;
+}
+.is-react.narrating .cv-root .canvas-nav {
+  max-height: none;
+}
+.is-react.narrating .trace-bar {
+  padding: 12px 14px;
+}
+@media (max-height: 800px) {
+  .is-react .cv-root .tool-dock {
+    padding: 5px 0 10px;
+  }
+  .is-react .cv-root .j-head {
+    height: 46px;
+  }
+}
+@media (max-width: 1180px) {
+  .is-react .cv-root {
+    --rail: 208px;
+  }
+  .is-react .cv-root .j-head {
+    padding: 0 7px;
+  }
+  .is-react .cv-root .canvas-zoom {
+    gap: 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-react .cv-root,
+  .is-react .cv-root * {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+.is-react:not(.narrating) .cv-root .canvas-side .canvas-nav .mini-sheet {
+  display: grid;
+}
+.is-react:not(.narrating) .cv-root .canvas-side .canvas-nav button > span:nth-child(2) {
+  flex-direction: column-reverse;
+  gap: 0;
+  align-items: flex-start;
+}
+.is-react .j-rail:not([data-panel='write']) .cv-target-slot,
+.is-react .cv-target-slot:empty {
+  display: none;
+}
+.is-react .j-rail :is(.cv-target, .j-assign) {
+  width: 100%;
+  font-size: 13px;
+}
+.is-react .cv-root .j-rail textarea.cv-draft {
+  width: 100%;
+  min-height: 78px;
+  resize: vertical;
+  border: 1px solid #dce0eb;
+  box-shadow: none;
+}
+.is-react .cv-root .j-rail textarea.cv-draft:focus {
+  outline: 0;
+  border-color: #796df1;
+  box-shadow: 0 0 0 2px #5746e816;
+}
+.is-react .cv-root :is(.j-submit, .cv-tray-submit) .ant-btn-primary {
+  color: white;
+  background: #5746e8;
+  padding: 0 13px;
+  font-weight: 570;
+  gap: 6px;
+}
+.is-react .cv-root :is(.j-submit, .cv-tray-submit) .ant-btn-primary:not(:disabled):hover {
+  background: #4838cd;
+  color: white;
+}
+.is-react .cv-root :is(.j-submit, .cv-tray-submit) .ant-btn-primary:disabled {
+  background: #eceef5;
+  color: #9399a9;
+  opacity: 1;
+}
+.is-react .cv-tray-submit {
+  margin-left: auto;
+}
+.is-react .cv-root .j-rail .j-options {
+  width: 32px;
+  min-width: 32px;
+  padding: 0;
+}
+.is-react .cv-root .j-submit .ant-btn-icon {
+  display: inline-flex;
+}
+.is-react .cv-root .j-rail .j-auto .ant-checkbox {
+  flex: none;
+}
+.is-react .cv-root .j-auto .ant-checkbox-wrapper {
+  display: flex;
+  align-items: center;
+  line-height: 1.6;
+}
+.is-react .cv-root .j-rail .j-assign {
+  padding: 0;
+  background: transparent;
+}
+.is-react .cv-root .post-compose .ant-btn-primary {
+  background: var(--brand);
+  color: white;
+  margin-left: auto;
+}
+.is-react .cv-root .post-compose .ant-btn-primary:not(:disabled):hover {
+  background: #4838cd;
+  color: white;
+}
+.is-react .cv-root .post-compose small {
+  order: -1;
+}
+.is-react .cv-root .j-rail > .j-between {
+  align-items: center;
+  flex-wrap: nowrap;
+}
+.is-react .cv-root .j-rail > .j-between > h3 {
+  margin: 0;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.is-react .cv-root .j-rail > .j-between button.ant-btn {
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.is-react .cv-root .cv-link-entry {
+  width: 100%;
+  margin: 0 0 10px;
+  padding: 0 10px;
+  justify-content: flex-start;
+  color: var(--brand);
+  font-size: 12px;
+  background: #f6f6ff;
+}
+.is-react.narrating .cv-root .cv-link-entry {
+  display: none;
+}
+.is-react .art > .art-bar {
+  gap: 6px;
+  padding-inline: 14px;
+}
+.is-react .art > .art-bar b {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 20vw;
+  padding-left: 10px;
+}
+.is-react .art > .art-bar .art-btn {
+  padding-inline: 9px;
+  font-size: 13px;
+}
+.is-react .art > .art-bar .art-links {
+  background: #f0efff;
+  color: #5746e8;
+}
+.is-react .art.linking .art-devices {
+  opacity: 0.65;
+}
+@media (max-width: 1350px) {
+  .is-react .art > .art-bar .art-sub {
+    display: none;
+  }
+  .is-react .art > .art-bar .art-devices {
+    margin-left: 4px;
+  }
+}
+@media (max-width: 1190px) {
+  .is-react .art > .art-bar .art-btn {
+    padding-inline: 6px;
+  }
+  .is-react .art > .art-bar .art-btn:not(.hot) .studio-icon {
+    display: none;
+  }
+  .is-react .art > .art-bar .art-version {
+    display: none;
+  }
+}
+
+/* Keep page identity, preview mode and viewport actions in stable positions. */
+.is-react .canvas-right {
+  container: walk-stage / inline-size;
+  background-color: #f5f6fa;
+  background-image: radial-gradient(circle, #d6d9e6 0.75px, transparent 1px);
+}
+.is-react .cv-root .canvas-right .j-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
+  gap: 10px;
+  padding-inline: 14px;
+}
+.is-react .cv-root .canvas-right .canvas-location {
+  min-width: 0;
+  gap: 4px;
+}
+.is-react .cv-root .canvas-right .canvas-location > small {
+  color: #818aa0;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.is-react .cv-root .canvas-right .canvas-zoom {
+  grid-column: 3;
+  justify-self: end;
+  min-width: 0;
+  gap: 3px;
+}
+.is-react .cv-root .canvas-right .j-head .ant-btn {
+  padding-inline: 7px;
+  flex-shrink: 0;
+}
+.is-react .cv-root .canvas-right .canvas-zoom .scale-control {
+  padding-left: 7px;
+  margin-left: 3px;
+}
+.is-react .cv-root .canvas-right .canvas-zoom .scale-control .ant-btn {
+  padding-inline: 5px;
+}
+.is-react .cv-root .canvas-location > span {
+  font-size: 13px;
+  font-weight: 600;
+}
+.is-react .cv-root .canvas-side .cv-intro {
+  padding: 15px 16px 9px;
+}
+.is-react .cv-root .canvas-side .cv-intro h2 {
+  font-size: 16px;
+  line-height: 1.45;
+  margin-block: 5px;
+}
+.is-react .cv-root .canvas-side .cv-intro small {
+  color: #848b9c;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  font-weight: 500;
+}
+.is-react .cv-root .cv-tabs .ant-btn {
+  font-size: 13px;
+  font-weight: 540;
+}
+.is-react .cv-root .cv-tabs .ant-btn[aria-pressed='true'] {
+  font-weight: 610;
+  background: transparent;
+}
+.is-react .cv-root .canvas-nav button.ant-btn {
+  gap: 10px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  margin: 0 0 2px;
+  justify-content: flex-start;
+}
+.is-react .cv-root .canvas-nav button.ant-btn[aria-current='page'] {
+  background: #f0efff;
+  color: #5040d4;
+  box-shadow: inset 0 0 0 1px #e9e6ff;
+}
+.is-react .cv-root .canvas-nav button.ant-btn:disabled {
+  opacity: 0.7;
+}
+.is-react .cv-root .canvas-nav .mini-sheet {
+  height: 33px;
+  width: 47px;
+  border-radius: 5px;
+  box-shadow: 0 1px 2px #18203b08;
+}
+.is-react .cv-root .canvas-nav .mini-sheet[data-kind='dialog'] {
+  position: relative;
+  background: #d5d9eb;
+}
+.is-react .cv-root .canvas-nav .mini-sheet[data-kind='dialog']::after {
+  content: '';
+  position: absolute;
+  inset: 6px 8px;
+  border-radius: 3px;
+  border: 1px solid #b8b3e4;
+  background: linear-gradient(#6951df 0 0) bottom 3px right 3px / 9px 3px no-repeat white;
+}
+.is-react .cv-root .canvas-nav em {
+  letter-spacing: 0.06em;
+  font: 500 10px/1.25 system-ui;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.83;
+}
+.is-react .cv-root .cv-scope {
+  margin: 0 0 10px;
+  font-size: 12px;
+  padding: 3px;
+}
+.is-react .cv-root .cv-scope .ant-segmented-item-selected {
+  color: var(--brand);
+}
+.is-react .cv-root .cv-scope .ant-segmented-item-label {
+  line-height: 26px;
+}
+.is-react .cv-root .cv-comments .j-point-list .jc-button.j-point {
+  padding: 10px;
+  gap: 5px 9px;
+  border: 1px solid transparent;
+  background: #f7f8fb;
+  color: #2d354b;
+}
+.is-react .cv-root .cv-comments .j-point-list .jc-button.j-point[aria-pressed='true'] {
+  background: #f3f2ff;
+  border-color: #ddd9ff;
+}
+.is-react .cv-root .cv-comments .j-point-list .jc-button.j-point:hover {
+  background: #f0efff;
+}
+.is-react .cv-root .cv-comments .j-point-list .jc-button.j-point > small {
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  white-space: nowrap;
+  line-height: 17px;
+}
+.is-react .cv-comments .j-point-list small[data-page]:not([data-page=''])::before {
+  content: attr(data-page);
+  display: block;
+  min-width: 0;
+  max-width: 9em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #727c90;
+  font-weight: 400;
+  border-right: 1px solid #d9ddeb;
+  padding-right: 6px;
+}
+.is-react .cv-root .j-rail:not([hidden]) {
+  border-color: #dfe2ed;
+  box-shadow:
+    0 15px 40px #1a224916,
+    0 2px 8px #20284b0e;
+  background: white;
+}
+.is-react .cv-root .j-rail .j-location {
+  border-radius: 6px;
+}
+.is-react .cv-root .j-rail > .j-between h3 {
+  font-weight: 620;
+}
+.is-react .cv-root .j-tray:not(:empty) {
+  max-height: 96px;
+  overflow: auto;
+  scrollbar-width: thin;
+  background: white;
+  box-shadow: 0 2px 5px #31395408;
+}
+@container walk-stage (max-width:930px) {
+  .is-react .cv-root .canvas-right .j-head {
+    padding-inline: 8px;
+    gap: 5px;
+  }
+  .is-react .cv-root .canvas-right .canvas-zoom {
+    gap: 1px;
+  }
+  .is-react .cv-root .canvas-right .canvas-zoom .device-choice {
+    width: 94px;
+  }
+  .is-react .cv-root .canvas-right .canvas-zoom .scale-control {
+    padding-left: 3px;
+    margin-left: 0;
+  }
+  .is-react .cv-root .canvas-right .canvas-location > small {
+    display: none;
+  }
+}
+@container walk-stage (max-width:720px) {
+  .is-react .cv-root .canvas-right .canvas-zoom .scale-control .ant-btn:not(.canvas-fit) {
+    display: none;
+  }
+  .is-react .cv-root .canvas-right .canvas-location > span {
+    display: none;
+  }
+  .is-react .cv-root .canvas-right .j-head {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+}
+
+/* Narration is independent of the pointer mode. */
+.is-react .cv-root .tool-dock {
+  position: relative;
+  align-items: center;
+}
+.is-react .cv-root .tool-dock .talk-flow.ant-btn {
+  position: absolute;
+  right: 18px;
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  gap: 8px;
+  padding: 0 14px;
+  font-size: 13px;
+  color: #5845d7;
+  font-weight: 600;
+  background: white;
+  border: 1px solid #d6d3ff;
+  border-radius: 13px;
+  box-shadow: 0 5px 18px #30205d14;
+}
+.is-react .cv-root .tool-dock .talk-flow.ant-btn::after {
+  content: '右 Alt';
+  padding: 1px 5px;
+  font-size: 11px;
+  font-weight: 500;
+  border: 1px solid #ddd9ff;
+  border-radius: 5px;
+}
+.is-react .cv-root .tool-dock .talk-flow.ant-btn:hover {
+  background: #f4f2ff;
+}
+.is-react .cv-root .tool-dock .talk-flow.ant-btn[aria-pressed='true'] {
+  color: white;
+  background: #cb3457;
+  border-color: #cb3457;
+}
+.is-react .cv-root .tool-dock .talk-flow.ant-btn[aria-pressed='true']::after {
+  display: none;
+}
+.is-react .cv-root .tool-dock .j-modes .j-annotate {
+  margin-left: 0;
+}
+.is-react .cv-root .tool-dock .j-modes .j-annotate::before {
+  display: none;
+}
+.is-react .cv-root .canvas-location .device-choice.ant-select {
+  width: 108px;
+  flex: none;
+  height: 32px;
+}
+.is-react .cv-root .canvas-location .device-choice.ant-select .ant-select-selector {
+  padding-inline-start: 6px;
+}
+.is-react .cv-root .canvas-location .device-choice .cv-device {
+  white-space: nowrap;
+  gap: 4px;
+}
+.is-react .cv-root .canvas-right .canvas-location {
+  flex-wrap: nowrap;
+}
+.is-react .cv-root .canvas-right .canvas-zoom .bs-tools > button {
+  font-size: 12px;
+  gap: 5px;
+  white-space: nowrap;
+}
+@container walk-stage (max-width: 990px) {
+  .is-react .cv-root .canvas-right .canvas-location > small {
+    display: none;
+  }
+  .is-react .cv-root .canvas-right .canvas-location .device-choice.ant-select {
+    width: 98px;
+  }
+  .is-react .cv-root .canvas-right .canvas-zoom .scale-control .ant-btn:not(.canvas-fit) {
+    display: none;
+  }
+}
+@container walk-stage (max-width: 815px) {
+  .is-react .cv-root .canvas-right .canvas-location > span {
+    display: none;
+  }
+  .is-react .cv-root .canvas-right .j-head {
+    grid-template-columns: 1fr auto auto;
+  }
+  .is-react .cv-root .canvas-right .j-head .ant-btn {
+    padding-inline: 4px;
+  }
+}
+@container walk-stage (max-width: 680px) {
+  .is-react .cv-root .canvas-right .j-head {
+    height: auto;
+    min-height: 80px;
+    grid-template-columns: 1fr auto;
+    grid-template-rows: 36px 36px;
+    gap: 2px;
+    padding-block: 3px;
+  }
+  .is-react .cv-root .canvas-right .j-head .canvas-zoom {
+    grid-row: 2;
+    grid-column: 1/-1;
+    justify-self: stretch;
+    justify-content: space-between;
+  }
+  .is-react .cv-root .canvas-right .canvas-zoom .scale-control .ant-btn:not(.canvas-fit) {
+    display: inline-flex;
+  }
+  .is-react .cv-root .canvas-right .tool-dock .talk-flow.ant-btn::after {
+    display: none;
+  }
+}

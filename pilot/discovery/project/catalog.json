@@ -1,0 +1,34 @@
+[
+  {
+    "id":"download","title":"告警批量导出","match":[["告警","报警"],["导出","下载"]],"history":"PL-021",
+    "fields":[
+      {"key":"scope","ask":"只导出本页勾选的告警，还是全部筛选结果？","options":["本页勾选","全部筛选结果"]},
+      {"key":"format","ask":"巡检人员要用表格查看，还是交给程序读取？","options":["CSV","JSON"]}
+    ],
+    "rules":[
+      {"module":"list","when":{"scope":"本页勾选"},"ask":"翻页后，之前选过的记录会进入文件吗？","checks":["page","empty"]},
+      {"module":"list","when":{"scope":"全部筛选结果"},"ask":"只加载了一页时，能取到后续页的全部记录吗？","checks":["all"]},
+      {"module":"alarm","ask":"哪些人能取数据，数量与可见字段受什么限制？","checks":["deny","columns","limit","over"]},
+      {"module":"list","when":{"format":"CSV"},"ask":"标题有逗号时会不会错列？","checks":["csv"]},
+      {"module":"list","when":{"format":"JSON"},"ask":"程序能否直接读取结构化结果？","checks":["json"]}
+    ]
+  },
+  {
+    "id":"panel","title":"记住看板折叠状态","match":[["看板","面板"],["记住","保留","折叠"]],"history":"PL-034",
+    "fields":[{"key":"sync","ask":"只在这台设备的当前浏览器记住，还是换设备也要同步？","options":["仅当前浏览器","跨设备同步"]}],
+    "rules":[
+      {"module":"board","ask":"首次打开、刷新与切换用户时分别显示什么？","checks":["initial","reload","isolate"]},
+      {"module":"board","when":{"sync":"仅当前浏览器"},"ask":"换到另一浏览器时是否保持默认？","checks":["device"]},
+      {"module":"account","when":{"sync":"跨设备同步"},"ask":"现有账号服务能保存偏好吗？","checks":["persist"]}
+    ]
+  },
+  {
+    "id":"reopen","title":"重开已关闭工单","match":[["工单","维修单"],["重开","重新打开","恢复处理"]],"history":"PL-052",
+    "fields":[{"key":"permission","ask":"谁可以重开已关闭的工单？","options":["仅主管","主管和经办人"]}],
+    "rules":[
+      {"module":"tickets","ask":"成功、重复重开和无权限时，会写入几条操作记录？","checks":["open","again","guest"]},
+      {"module":"tickets","when":{"permission":"仅主管"},"ask":"经办人直接请求时也会被拦住吗？","checks":["operatorNo"]},
+      {"module":"tickets","when":{"permission":"主管和经办人"},"ask":"现有接口是否已允许经办人重开？","checks":["operatorYes"]}
+    ]
+  }
+]

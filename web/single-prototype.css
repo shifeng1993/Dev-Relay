@@ -1,0 +1,61 @@
+.single-prototype.pw {
+  margin: 18px 0 0;
+  font-size: 14px;
+}
+.single-prototype .ant-card-head {
+  background: #f8f9fc;
+}
+.single-prototype .ant-card-head-title {
+  white-space: normal;
+  font-size: 13px;
+  font-weight: 400;
+}
+.single-prototype .ant-card-small > .ant-card-body {
+  padding: 18px;
+}
+.single-prototype .sp-fields {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+.single-prototype .sp-fields .ant-form-item {
+  margin: 0;
+}
+.single-prototype .sp-state {
+  min-height: 175px;
+}
+.single-prototype .sp-state .ant-result {
+  padding: 0;
+}
+.single-prototype .sp-state .ant-result-icon {
+  margin-bottom: 8px;
+}
+.single-prototype .sp-state .ant-result-icon .anticon {
+  font-size: 36px;
+}
+.single-prototype .sp-state .ant-result-title {
+  font-size: 16px;
+}
+.single-prototype.pw .ant-table-thead th,
+.single-prototype.pw .ant-table-tbody td {
+  min-width: 0;
+}
+.single-prototype.pw .ant-table-tbody .ant-table-cell {
+  width: auto;
+}
+.single-prototype.pw .ant-descriptions .ant-descriptions-item-label {
+  width: 20%;
+  min-width: 0;
+}
+.single-prototype.pw .ant-input-affix-wrapper input.ant-input {
+  background: transparent;
+  padding: 0;
+  border: 0;
+}
+.single-prototype.pw .ant-btn:focus-visible,
+.single-prototype.pw .ant-input:focus-visible {
+  outline: none;
+}
+.single-prototype.pw .ant-btn:focus-visible {
+  box-shadow: 0 0 0 3px #c9c3ff;
+}

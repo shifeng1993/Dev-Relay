@@ -1,0 +1,10 @@
+{
+  "projectNo":"PRD-001","projectVersion":"R15","library":"implementation","revision":1,
+  "baseline":"随包演练代码 v3.2，非公司系统","sample":true,
+  "items":[
+    {"topic":"business.exportScope","level":"code","applies":"告警导出","value":"currentPage","text":"当前记录选择范围仅限本页勾选项。未核实界面是否明确展示取数范围。","source":"pilot/discovery/project/web/index.mjs#selection"},
+    {"topic":"permission.export","level":"code","applies":"告警导出权限","value":"巡检员、主管","text":"样例导出权限限巡检员与主管。其余角色请求返回 403。","source":"pilot/discovery/project/service/index.mjs#exportRows"},
+    {"topic":"business.exportLimit","level":"code","applies":"告警导出","value":"100","text":"样例服务拒绝空集合和超过 100 个编号的请求。","source":"pilot/discovery/project/service/index.mjs#exportRows"},
+    {"topic":"business.exportFormat","level":"code","applies":"告警导出","value":"CSV,JSON","text":"样例下载函数输出 JSON 或 CSV，未发现 xlsx 分支。","source":"pilot/discovery/project/web/index.mjs#download"}
+  ]
+}

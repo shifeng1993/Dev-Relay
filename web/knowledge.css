@@ -1,0 +1,122 @@
+.kb-main .kb-search {
+  width: clamp(230px, 32%, 380px);
+}
+.kb-search .anticon {
+  color: #8f96ac;
+}
+.kb-main .kb-total {
+  margin-right: auto;
+  white-space: nowrap;
+}
+.kb-main .ant-empty {
+  padding: 40px 0 80px;
+}
+.kb-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 15px 12px;
+  position: relative;
+  border-top: 1px solid #eef0f6;
+  transition: background-color 160ms;
+}
+.kb-row:hover,
+.kb-row:focus-within {
+  background: #f8f9ff;
+}
+.kb-row .ant-tag {
+  margin: 0;
+}
+.kb-icon {
+  flex: none;
+  width: 38px;
+  height: 42px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 9px;
+  color: #585ed3;
+  background: #eff1ff;
+  font-size: 19px;
+}
+.kb-summary {
+  flex: 1;
+  min-width: 0;
+}
+.kb-main .kb-open.ant-btn {
+  position: static;
+  display: block;
+  width: 100%;
+  text-align: left;
+  height: auto;
+  padding: 0;
+  border: 0;
+  font-weight: 600;
+  line-height: 22px;
+  color: #262b40;
+}
+.kb-open > span,
+.kb-excerpt,
+.kb-copy,
+.kb-overview .kb-example {
+  display: block;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.kb-main .kb-open::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+.kb-main .kb-row:hover .kb-open.ant-btn,
+.kb-main .kb-row:hover .kb-arrow {
+  background: transparent;
+  color: #514ecc;
+}
+.kb-excerpt,
+.kb-kind,
+.kb-copy,
+.kb-overview .kb-example {
+  color: #767e94;
+  font-size: 13px;
+}
+.kb-excerpt {
+  margin-top: 3px;
+}
+.kb-copy {
+  max-width: 140px;
+}
+.kb-kind {
+  width: 94px;
+  text-align: right;
+}
+.kb-arrow {
+  font-size: 11px;
+  color: #99a1b6;
+}
+.kb-title {
+  word-break: break-word;
+  display: block;
+  padding-right: 24px;
+}
+.kb-document-text {
+  margin-top: 8px;
+  background: #f7f8fc;
+  padding: 16px 18px;
+  border: 1px solid #edeef6;
+  border-radius: 10px;
+  line-height: 1.8;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 43vh;
+  overflow: auto;
+  position: relative;
+  tab-size: 4;
+}
+.kb-document-text mark {
+  color: inherit;
+  background: #ffeb9e;
+}
+.kb-overview .kb-example {
+  margin-top: 12px;
+}

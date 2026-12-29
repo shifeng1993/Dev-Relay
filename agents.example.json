@@ -1,0 +1,8 @@
+[
+  {
+    "model": "replace-with-your-model-id",
+    "endpoint": "http://model.example.invalid/v1/chat/completions",
+    "internal": true,
+    "scopes": ["PRD-001/R15"]
+  }
+]

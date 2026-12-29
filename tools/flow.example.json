@@ -1,0 +1,19 @@
+{
+  "title":"告警批量导出",
+  "note":"从勾选告警开始，试一次导出失败再重试。看看文件生成后，你能否找到它。",
+  "pages":[
+    {"id":"alerts","title":"告警列表","type":"list","hint":"先勾选要导出的告警。可按设备、级别或区域筛选。",
+     "fields":["告警名称","位置","告警级别","发生时间"],
+     "rows":[["冷却泵压力异常","动力站 A 区","严重","09:42"],["机柜温度偏高","机房 03","警告","09:38"],["门禁长时间开启","动力站 B 区","提示","09:25"],["回风温度偏高","机房 02","警告","09:10"]],
+     "actions":[{"label":"批量导出","to":"confirm","op":"next"}]},
+    {"id":"confirm","title":"确认导出","type":"form","hint":"核对已选范围，再设置文件名与格式。返回修改时保留填写内容。",
+     "inputs":[{"label":"文件名","initial":"巡检告警","required":true},{"label":"文件格式","options":["Excel (.xlsx)","CSV (.csv)"]},{"label":"生成方式","options":["后台任务","立即生成"]}],
+     "actions":[{"label":"提交导出","to":"queue","op":"submit","when":{"field":"生成方式","equals":"后台任务"}},{"label":"立即生成文件","to":"history","op":"finish","when":{"field":"生成方式","equals":"立即生成"}},{"label":"返回修改","op":"back"}]},
+    {"id":"queue","title":"导出任务","type":"task","hint":"这里模拟后台生成。任选一种处理结果，体验不同路径。",
+     "actions":[{"label":"模拟生成成功","op":"finish","to":"history"},{"label":"模拟生成失败","op":"fail","to":"failed"}]},
+    {"id":"failed","title":"导出失败","type":"result","hint":"文件生成超时。重试时沿用本次选择和文件设置。",
+     "actions":[{"label":"重试","op":"retry","to":"queue"},{"label":"取消并重来","op":"restart"}]},
+    {"id":"history","title":"下载历史","type":"history","hint":"生成成功的文件已经出现在这里。试试下载，看看状态如何变化。",
+     "actions":[{"label":"下载文件","op":"download"},{"label":"再导出一份","op":"again"}]}
+  ]
+}

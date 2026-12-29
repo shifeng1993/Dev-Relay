@@ -1,0 +1,17 @@
+body .voice-input-btn.ant-btn.ant-btn-circle {
+  min-width: 30px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: #646e86;
+  background: transparent;
+  border: none;
+}
+body .voice-input-btn.ant-btn:not(:disabled):hover {
+  background: #eeecff;
+  color: #5147d9;
+}
+body .voice-input-btn.ant-btn[aria-pressed='true']:not(:disabled) {
+  background: #ffeaef;
+  color: #ba2246;
+}

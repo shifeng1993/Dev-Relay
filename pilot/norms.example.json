@@ -1,0 +1,8 @@
+{
+  "projectNo":"PRD-001","projectVersion":"R15","library":"norms","revision":1,
+  "baseline":"演练约定第1版","sample":true,
+  "items":[
+    {"topic":"display.pageSize","level":"default","applies":"普通分页列表","value":"20","text":"普通列表默认每页 20 条，有专项规定的页面另行核对。","source":"试用者提供的项目惯例，演练样本"},
+    {"topic":"business.exportScope","level":"must","applies":"告警导出","value":"explicit","text":"导出前明确展示取数范围，区分本页勾选和筛选结果。","source":"演练规范 N-02，虚构示例"}
+  ]
+}

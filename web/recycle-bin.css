@@ -1,0 +1,25 @@
+.recycle-bin .ant-modal-body {
+  max-height: calc(100dvh - 145px);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.recycle-bin .recycle-list {
+  border-top: 1px solid #e7e9f0;
+  max-height: min(50dvh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.recycle-bin .recycle-list .ant-list-item {
+  padding: 15px 2px;
+  align-items: center;
+}
+.recycle-bin .recycle-list .ant-list-item:last-child {
+  padding-bottom: 4px;
+}
+.recycle-bin .recycle-list .ant-list-item-meta-title {
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+.recycle-bin .recycle-list .ant-list-item-meta-description .ant-typography {
+  font-size: 13px;
+}

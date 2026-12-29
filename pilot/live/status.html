@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>巡检台</title>
+<style>
+*{box-sizing:border-box}
+body{background:#f6f7fb;color:#1c2437;font:15px/1.65 Inter,-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;margin:0}
+main{max-width:650px;margin:12vh auto 0;padding:0 24px}
+main:has(#project:not(:empty)){max-width:1140px;margin:0 auto;padding:0 22px}
+main:has(#project:not(:empty)) article,#project:empty{display:none}
+footer,.row,.project-head,.live-link{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+small,footer,p{color:#616d85;font-size:14px;font-weight:400}
+body main:not(:has(.flow-card)) .studio-bar{background:none;box-shadow:none}
+body .studio-bar{justify-content:flex-start}
+article{background:white;padding:clamp(20px,5vw,38px);margin:15px 0;border:1px solid #dfe4ee;border-radius:18px;box-shadow:0 9px 28px #25364106}
+h1{font-size:28px;font-weight:670;line-height:1.35;margin:0 0 13px}
+h1:before,.live-link strong:before{content:'';display:inline-block;width:10px;height:10px;background:var(--signal,#8790a4);border-radius:50%;box-shadow:0 0 0 4px color-mix(in srgb,var(--signal,#8790a4) 12%,transparent);vertical-align:4px;margin:0 14px 0 4px}
+.row{border-top:1px solid #e8eef6;padding:14px 0}
+b{font-variant-numeric:tabular-nums}
+button{border:1px solid #dce0ed;color:#35405a;border-radius:8px;padding:8px 15px;background:white;font:inherit;cursor:pointer}
+button:hover{background:#f2f1ff}
+button:focus-visible,summary:focus-visible{outline:3px solid #aa9eff;outline-offset:3px}
+button:disabled{opacity:.55}
+p{margin:0 0 24px}
+code{font:12px/2 ui-monospace,Menlo,monospace;background:#f5f6fb;padding:3px 5px;border-radius:4px;overflow-wrap:anywhere}
+section,aside{background:white;border:1px solid #e1e5ee;padding:22px;border-radius:14px;margin-bottom:16px}
+h2{font-size:26px;margin:18px 0 4px}
+h3{font-size:18px;margin:0 0 12px}
+h4{margin:16px 0 4px;color:#566680;font-weight:550}
+section p,aside p{color:#3d4960;margin:4px 0 8px}
+#project{overflow-wrap:anywhere}
+#project .grid{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1fr);gap:20px}
+#project .badge{color:#0c6e61;background:#e7f5ef;border-radius:6px;font-size:13px;padding:3px 9px;float:right}
+#project .hold{color:#925222;background:#fff0dc}
+.event{border-top:1px solid #edf1f4;padding:9px 0;font-size:13px}
+details{padding:8px 0}
+summary{cursor:pointer;color:#4949ab}
+#project .meta{color:#61718a;font-size:13px;font-weight:500;letter-spacing:.01em}
+#project .warn{color:#9d5517}
+#notice:not(:empty){margin:16px 0;color:#8c4f1d;background:#fff4e3;padding:12px;border-radius:9px;font-size:14px}
+footer{padding:14px 0 26px;font-size:13px}
+footer button{font-size:13px;padding:6px 12px}
+figure{margin:15px 0}figure button{border-radius:8px;padding:0;width:100%;cursor:zoom-in;background:#fbfcff;overflow:hidden}
+figure img{display:block;object-fit:contain;width:100%;max-height:300px}
+figcaption{font-size:13px;margin-bottom:6px;color:#435678}
+dialog{max-width:94vw;max-height:94vh;border:1px solid #dce1ed;border-radius:12px;color:inherit}
+dialog::backdrop{background:#101838b8}
+dialog img{display:block;max-width:85vw;max-height:73vh;margin:auto;cursor:crosshair}
+dialog .row{border-top:none}
+dialog output{color:#4744ac}
+dialog button{flex-shrink:0}
+#project .flow-card{background:transparent;border:none;padding:0}
+#project .grid.flow-only{display:block}
+#project .grid.flow-only>div+div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:20px}
+.project-head{margin:18px 0 22px}
+.project-head h2{margin:0}
+#project.live .project-head{display:none}
+header.studio-bar .live-link{margin-left:auto;font-size:13px;gap:16px;letter-spacing:0}
+header.studio-bar .live-link strong{font-weight:500;font-size:13px;color:#4d5870;letter-spacing:0;gap:0}
+.live-link strong:before{--signal:#0aa178;flex:none;width:7px;height:7px;margin-right:10px}
+.live-link[data-state=waiting] strong:before,.live-link[data-state=question] strong:before{--signal:#ba710b}
+.live-link[data-state=ended] strong:before{--signal:#8892a0}
+.live-link button{font-size:13px;padding:6px 13px;white-space:nowrap}
+header.studio-bar:has(.live-link) small{margin-left:0}
+header.studio-bar .studio-context{font-size:13px;color:#6b768c;margin-left:3px}
+header.studio-bar .studio-context:before{display:none}
+header.studio-bar .studio-context:empty{display:none}
+.studio-extra{margin-top:16px;border-top:1px solid #dfe3ee}
+.studio-extra>summary{font-size:14px;color:#43506a;padding:3px 0}
+.studio-extra[open]>summary{margin-bottom:10px}
+@media(max-width:970px){
+  header.studio-bar:has(.live-link){flex-wrap:wrap;gap:8px 12px;padding:10px 0}
+  header.studio-bar .live-link{width:100%;gap:7px;justify-content:space-between;flex-wrap:nowrap}
+  header.studio-bar .live-link strong{font-size:12px}
+}
+@media(max-width:720px){
+  #project .grid{display:block}
+  main{padding:0 15px}
+  section,aside{padding:15px}
+  header.studio-bar .studio-context{display:none}
+  header.studio-bar #area-title{max-width:56vw;overflow:hidden;text-overflow:ellipsis;display:block;white-space:nowrap}
+  header.studio-bar #area-title:before{margin-right:10px}
+  header.studio-bar:has(.live-link) small{display:none}
+  main:not(:has(.flow-card)) #area-title{display:none}
+  .project-head h2{font-size:21px}
+}
+</style>
+<link rel="stylesheet" href="/patrol-ui.css">
+<main hidden>
+<header class="studio-bar"><strong>巡检台</strong><span id="area-title">Hub</span><span class="studio-context"></span><small>服务状态 · 只读</small></header>
+<div id="portal"></div>
+<article>
+<h1 id="state" aria-live="polite"></h1>
+<p><a href="/">进入项目，打开澄清画布</a></p>
+<div class="row">服务版本<b id="version">—</b></div>
+<div class="row">连续运行<b id="duration">—</b></div>
+<div class="row">最近检查（本机时间）<b id="time">—</b></div>
+</article>
+<div id="project"></div>
+<div id="notice" role="status"></div>
+<footer>自动检查更新<span id="reload"></span></footer>
+</main>
+<script src="/patrol-ui.js"></script>
+<script src="/status.js"></script>
+</html>

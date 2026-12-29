@@ -1,0 +1,125 @@
+// Run in an isolated process. Only disposable project data is touched.
+import assert from 'node:assert/strict'
+import {mkdtempSync,mkdirSync,rmSync,writeFileSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+const home=mkdtempSync(join(tmpdir(),'patrol-control-'))
+process.env.PATROL21_HOME=home
+try{
+  const {accounts}=await import('../pilot/live/accounts.mjs')
+  const {prepare}=await import('../pilot/live/directory.mjs')
+  const {root,hash,transact}=await import('../pilot/live/core.mjs')
+  const {admins,control,capture}=await import('../pilot/live/control.mjs')
+  const scope={projectNo:'P',projectVersion:'V1'}
+  mkdirSync(join(root,'projects'),{recursive:true})
+  accounts(root,()=>{},true);prepare(root,true);admins('001')
+  const call=(op,data={},employeeNo='001')=>accounts(root,db=>{
+    const roles=db.prepare('SELECT role FROM grants WHERE project=? AND staff=?').all('P',employeeNo).map(g=>g.role)
+    const versions=db.prepare('SELECT version FROM versions WHERE project=?').all('P').map(v=>v.version)
+    return control(db,{employeeNo,projects:roles.length?[{projectNo:'P',roles,versions}]:[]},{...scope,op,...data})
+  })
+  call('create',{title:'项目试验',existing:false})
+  const initial=call('read')
+  const roster={pm:['002','004'],product:['001'],front:[],back:['002'],ui:[],devtest:[]}
+  call('team',{roster,stamp:initial.config.stamp})
+  const config=()=>call('read').config
+  const permissions=(rules,who='001',stamp=config().stamp)=>call('permissions',{rules,stamp},who)
+  const rules=config().rules
+  assert.equal(Object.values(rules).every(rule=>rule.capture),true)
+  assert.equal(call('read',{},'004').rights.team,true)
+  assert.throws(()=>permissions({}),/invalid_grant/)
+  assert.throws(()=>permissions(rules,'002',initial.config.stamp),/stale_config/)
+  assert.throws(()=>permissions({...rules,pm:{...rules.pm,team:false}},'004'),/remove_self/)
+  assert.equal(call('read',{},'004').rights.team,true)
+  assert.throws(()=>call('team',{roster,managers:[],stamp:config().stamp}),/invalid_team/)
+  process.env.PATROL_CHANNELS=join(home,'channels.json')
+  writeFileSync(process.env.PATROL_CHANNELS,JSON.stringify({channels:[{...scope,staff:'002',webhook:'http://127.0.0.1:1/fixture'}]}))
+  const prefs=(op,args)=>call(op,args,'002').prefs
+  assert.equal(prefs('ding',{ding:true,delay:600}).ding,true)
+  const saved=prefs('research',{mode:'library',wait:180})
+  assert(saved.offline&&saved.ding&&saved.wait===180&&!saved.worker)
+  assert(prefs('research',{remove:true}).offline)
+  assert.throws(()=>prefs('research',{mode:'worker'}),/bad_channel/)
+  assert.throws(()=>prefs('research',{mode:'model',wait:60}),/agent_settings/)
+  assert.equal(prefs('mine',{}).offline,true)
+  assert.equal(prefs('research',{mode:'off'}).offline,false)
+  assert.equal(prefs('offline',{offline:true,external:false}).delay,600)
+  assert.equal(prefs('ding',{ding:false,delay:120}).offline,true)
+  assert.equal(prefs('offline',{offline:false,external:false}).ding,false)
+  assert.throws(()=>prefs('ding',{ding:true,delay:9}),/bad_channel/)
+  const mapping={repository:'example.invalid/team/app',branch:'main',projectVersion:'V1'}
+  assert.throws(()=>call('routes',{rows:[],stamp:initial.config.stamp}),/stale_config/)
+  call('routes',{rows:[mapping],stamp:call('read').config.stamp},'002')
+  assert.throws(()=>call('read',{},'003'),/no_access/)
+  const standard={topic:'display.page',level:'default',value:'20',applies:'列表',text:'每页 20 条',source:'规范手册'}
+  const norm={lib:'norms',items:[standard],base:0,baseline:'第一版'}
+  call('publish',norm)
+  assert.throws(()=>call('publish',norm),/stale_library/)
+  const item={level:'api',topic:standard.topic,applies:'列表',value:'50',text:'接口返回50条',path:'src/list.ts#rows'}
+  const update=(base,rows=[item],branch='main',who='002',role='back')=>accounts(root,db=>transact(join(root,'projects',hash(scope)),scope,
+    (_,s)=>capture(db,s,who,role,['capture',base,mapping.repository,branch,'a'.repeat(40),JSON.stringify(rows)])))
+  assert.throws(()=>update('0',[item],'other'),/unmapped_source/)
+  assert.throws(()=>update('0',[item,{...item,topic:'business.bad',path:'../private#fn'}]),/invalid_evidence/)
+  assert.equal(call('read').implementation,undefined)
+  assert.equal(update('0').revision,1)
+  assert.equal(update('0').step,'unchanged')
+  assert.equal(call('read').knowledge.differences[0].observed,'50')
+  assert.throws(()=>update('0',[{...item,value:'100'}]),/stale_library/)
+  assert.equal(update('1',[item],'main','001','product').step,'unchanged')
+  assert.throws(()=>update('1',[item],'main','001','front'),/capture_denied/)
+  call('team',{roster:{...roster,pm:['004']},stamp:config().stamp})
+  permissions({...rules,back:{...rules.back,version:true}})
+  assert.equal(call('read',{},'002').config,null)
+  assert.throws(()=>permissions(rules,'002'),/no_access/)
+  call('create',{title:'新版本',existing:true,projectVersion:'V2',copy:{version:'V1',revision:1}},'002')
+  const v2=call('read',{projectVersion:'V2'})
+  assert.equal(v2.knowledge.pinned[0].value,'20')
+  assert.equal(v2.knowledge.implementation,null)
+  permissions({...rules,back:{...rules.back,capture:false}})
+  assert.equal(call('read',{projectVersion:'V2'},'002').rights.capture,false)
+  assert.throws(()=>update('1'),/capture_denied/)
+  assert.throws(()=>call('routes',{rows:[],stamp:call('read').config.stamp},'002'),/no_access/)
+  // A developer may add reference documents without receiving publish rights.
+  const {planUpload}=await import('../web/knowledgeImport.js')
+  call('team',{roster:{...config().roster,front:['005'],ui:['006']},stamp:config().stamp})
+  const readAs=id=>call('read',{projectVersion:'V2'},id)
+  const front=readAs('005')
+  assert(front.rights.upload&&!front.rights.norms&&!front.rights.implementation)
+  assert(readAs('002').rights.upload)
+  const upload=(items,base=0,id='005')=>call('upload',{projectVersion:'V2',lib:'implementation',base,items},id)
+  const md={name:'二开组件库.md',format:'markdown',document:'# 组件库\n\n请使用已有组件。'}
+  const {added}=planUpload(front,'implementation',[md])
+  assert.throws(()=>upload(added,0,'006'),/no_access/)
+  assert.throws(()=>upload([{...added[0],level:'code'}]),/invalid_document/)
+  assert.equal(upload(added).revision,1)
+  assert.throws(()=>upload(added,1),/duplicate_topic/)
+  const next=planUpload(readAs('002'),'implementation',[{...md,document:'# 组件变更记录'}])
+  assert.throws(()=>upload(next.added,0,'002'),/stale_library/)
+  assert.equal(upload(next.added,1,'002').revision,2)
+  assert.deepEqual(readAs('005').implementation.items,[...next.added,...added])
+  assert.throws(()=>call('publish',{projectVersion:'V2',lib:'implementation',base:2,items:[],baseline:'清空'},'005'),/no_access/)
+  permissions({...config().rules,front:{...rules.front,upload:false}})
+  assert(!readAs('005').rights.upload)
+  assert.throws(()=>upload(added,2),/no_access/)
+  // Policies saved before upload grants must not silently gain new capabilities.
+  const oldRules=JSON.parse(JSON.stringify(config().rules))
+  for(const role of Object.values(oldRules))delete role.upload
+  accounts(root,db=>db.prepare("UPDATE project_policy SET rules=? WHERE project='P'").run(JSON.stringify(oldRules)))
+  assert(!readAs('002').rights.upload)
+  console.log('PASS · 开发者新增文档、批量归档、禁止覆盖和越权、旧权限保持不变')
+  // A database from before the role matrix retains explicit exceptions until migration.
+  accounts(root,db=>db.exec("DELETE FROM grants WHERE role='pm'; DROP TABLE project_policy; INSERT INTO project_access VALUES('P','002','capture'),('P','002','manage')"))
+  prepare(root,true)
+  assert.equal(call('read',{},'002').rights.team,true)
+  assert.equal(update('1').step,'unchanged')
+  assert.throws(()=>update('1',[item],'main','001','product'),/capture_denied/)
+  const prev=config()
+  call('team',{roster:prev.roster,stamp:prev.stamp})
+  assert.deepEqual(config().writers,['002'])
+  permissions(prev.rules)
+  assert.deepEqual(config().writers,[])
+  assert.throws(()=>update('1'),/capture_denied/)
+  assert.equal(call('read',{},'002').rights.team,false)
+  console.log('PASS · 新旧项目授权、兼岗、仅项目经理、单独新建版本、独立通知设置')
+  console.log('PASS · 空白部署、授权与撤权、映射、增量写入、批量回滚、修订冲突、跨版本复用')
+}finally{rmSync(home,{recursive:true,force:true})}

@@ -1,0 +1,40 @@
+.role-chips {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  border-radius: 6px;
+  vertical-align: middle;
+  cursor: help;
+}
+.role-chips:focus-visible {
+  outline: 2px solid #7162e9;
+  outline-offset: 3px;
+}
+.role-chip.ant-tag {
+  width: fit-content;
+  margin: 0;
+  padding-inline: 6px;
+  border-radius: 5px;
+  color: #45536c;
+  background: #eff2f7;
+  font-weight: 500;
+  font-size: 12px;
+  line-height: 19px;
+  font-variant-numeric: tabular-nums;
+}
+.role-chip[data-role='pm'] {
+  background: #efedff;
+  color: #5342bf;
+}
+.role-chip[data-role='product'] {
+  background: #e9f3ff;
+  color: #215ca4;
+}
+.role-chip.role-overflow {
+  background: #f7f8fb;
+  color: #606a80;
+  border-color: #e5e8f0;
+  padding-inline: 5px;
+}

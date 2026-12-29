@@ -1,0 +1,74 @@
+.knowledge-editor .ke-index {
+  background: #f6f7fb;
+  border: 1px solid #eceef3;
+  border-radius: 10px;
+  margin-bottom: 16px;
+  padding: 10px 12px;
+}
+.knowledge-editor .ke-index .ant-typography {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.knowledge-editor .ke-index .ant-btn,
+.knowledge-editor .ke-index .ant-typography {
+  flex: none;
+}
+.knowledge-editor .ke-link {
+  background: #f5f7ff;
+  border-radius: 8px;
+  margin: 0 0 14px;
+  padding: 8px 12px;
+}
+.knowledge-editor .ke-link .ant-tag,
+.knowledge-editor .ke-link .ant-btn {
+  flex: none;
+}
+.knowledge-editor .ke-link .ant-typography {
+  font-size: 13px;
+  flex: 1;
+  min-width: 0;
+}
+.knowledge-editor .ke-baseline {
+  padding-top: 12px;
+  border-top: 1px solid #eceef4;
+}
+.knowledge-editor .wsp-editor .ant-form-item-label > label {
+  font-size: 13px;
+  font-weight: 550;
+}
+.knowledge-editor .wsp-editor .ant-input-textarea-show-count:after,
+.knowledge-editor .wsp-editor .ant-input-data-count {
+  font-size: 12px;
+}
+
+.journey.pw .art .pa-fold.ant-collapse > .ant-collapse-item > .ant-collapse-header {
+  padding: 7px 1px;
+  color: #5143cf;
+  font-size: 13px;
+  font-weight: 500;
+}
+.journey.pw .art .pa-fold.ant-collapse .ant-collapse-content-box {
+  padding: 2px 0;
+}
+.journey.pw .art .pa-fold-content {
+  cursor: auto;
+}
+.journey.pw .ve-side .ve-metrics .ant-input-number {
+  margin-top: 4px;
+  width: 100%;
+}
+.journey.pw .ve-side .ve-metrics .ant-input-number input.ant-input-number-input {
+  background: transparent;
+  border: 0;
+  margin: 0;
+  padding: 0 10px;
+  box-shadow: none;
+}
+
+.knowledge-editor textarea.ke-document {
+  background: #fafbfe;
+  font-size: 13px;
+  line-height: 1.7;
+  tab-size: 4;
+  white-space: pre-wrap;
+}

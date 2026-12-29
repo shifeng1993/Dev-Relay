@@ -1,0 +1,39 @@
+title = "Dev-Relay"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "model-api-key"
+description = "Model API key"
+regex = '''\bsk-[a-zA-Z0-9_-]{20,}\b'''
+
+[[rules]]
+id = "relay-authorization"
+description = "MCP or API bearer credential"
+regex = '''(?i)\bbearer[ \t]+[a-z0-9_.~-]{32,}'''
+
+[[rules]]
+id = "relay-inline-credential"
+description = "Inline password, API key, webhook or token"
+regex = '''(?i)\b(?:access_token|api[_-]?key|patrol_mcp_key|mcp[_-]?key|password|passwd|client[_-]?secret|sign[_-]?secret|token|secret)["']?[ \t]*[:=][ \t]*["']([a-z0-9._~+/=-]{10,})'''
+secretGroup = 1
+
+[[rules]]
+id = "relay-env-credential"
+description = "Unquoted environment or webhook credential"
+regex = '''(?im)(?:^[ \t]*(?:export[ \t]+)?[a-z0-9_]*(?:api_key|mcp_key|password|passwd|token|secret)|[?&](?:access_token|token|api_key))[ \t]*=[ \t]*([a-z0-9._~+/-]{12,})'''
+secretGroup = 1
+
+[[rules]]
+id = "relay-auth-url"
+description = "Credentials embedded in a connection URL"
+regex = '''(?i)\b(?:mysql|postgres(?:ql)?|mongodb|redis|https?|ldaps?)://[^/\s:@]+:([^/\s@]+)@'''
+secretGroup = 1
+
+[[rules.allowlists]]
+description = "Literal invalid URL in repository parsing test"
+condition = "AND"
+paths = ['''^tools/check-mcp\.mjs$''']
+regexTarget = "match"
+regexes = ['''^https://user:pass@$''']

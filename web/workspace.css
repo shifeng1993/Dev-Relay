@@ -1,0 +1,187 @@
+.wsp-modal .ant-modal-content {
+  padding: 0;
+  overflow: hidden;
+}
+.wsp-modal .ant-modal-header {
+  margin: 0;
+  padding: 12px 58px 12px 24px;
+  border-bottom: 1px solid #eceef4;
+}
+.wsp-modal .ant-modal-close {
+  top: 14px;
+}
+.wsp-modal .wsp-scope {
+  width: clamp(290px, 36vw, 435px);
+  font-weight: 400;
+}
+.wsp-modal .wsp-wrap {
+  display: flex;
+  height: min(690px, calc(100dvh - 168px));
+  min-height: 280px;
+}
+.wsp-modal .wsp-wrap > .ant-menu {
+  flex: 0 0 191px;
+  overflow: auto;
+  padding: 8px;
+  background: #f9fafc;
+  border-color: #ebeef4;
+}
+.wsp-modal .ant-menu-item-group-title {
+  font-size: 12px;
+  padding: 14px 14px 6px;
+}
+.wsp-modal .ant-menu-item {
+  height: 38px;
+  line-height: 38px;
+  margin-block: 2px;
+}
+.wsp-modal .ant-menu-item-selected {
+  font-weight: 600;
+}
+.wsp-main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  position: relative;
+}
+.wsp-spin {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.8);
+  z-index: 3;
+}
+.wsp-main > .ant-alert {
+  margin: 14px 24px 0;
+}
+.wsp-page {
+  flex: 1;
+  overflow: auto;
+  padding: 0 24px 24px;
+  overflow-wrap: anywhere;
+  animation: wsp-page-in 0.16s ease-out;
+}
+.wsp-heading {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  padding: 21px 0 17px;
+  background: white;
+  display: grid;
+  gap: 6px;
+}
+.wsp-heading > .ant-typography-secondary,
+.wsp-item .ant-typography-secondary {
+  font-size: 13px;
+}
+.wsp-create {
+  max-width: 500px;
+}
+.wsp-item .ant-card-body {
+  padding: 15px 16px;
+}
+.wsp-item .ant-typography code {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.wsp-editor .ant-form-item {
+  margin-bottom: 12px;
+}
+.wsp-editor .ant-form-item .ant-form-item-label {
+  padding-bottom: 4px;
+}
+.wsp-editor .ant-form-item:has(textarea) {
+  margin-bottom: 24px;
+}
+.wsp-page .ant-table-cell {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@keyframes wsp-page-in {
+  from {
+    opacity: 0.6;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wsp-page {
+    animation: none;
+  }
+}
+
+.wsp-routes .wsp-wrap,
+.wsp-routes .wsp-page,
+.wsp-routes .wsp-main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  flex: 1;
+}
+.wsp-routes .wsp-page {
+  padding: 0;
+  overflow: hidden;
+}
+.wsp-routes .wsp-context {
+  padding-block: 11px;
+  background: #f8f9fc;
+}
+.route-heading {
+  padding: 20px 24px 8px;
+}
+.route-list {
+  padding: 0 24px 20px;
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.route-list > .ant-typography {
+  font-size: 13px;
+}
+.route-list .ant-card {
+  margin-top: 14px;
+  border-color: #e4e7ef;
+}
+.route-list .ant-card .ant-card-body {
+  padding: 16px 18px 18px;
+}
+.route-card-title {
+  margin-bottom: 12px;
+  gap: 14px;
+}
+.route-card-title .ant-btn {
+  color: #707b92;
+}
+.route-card-title .ant-btn:hover {
+  color: #c33446;
+  background: #fff3f4;
+}
+.route-list .ant-form-item {
+  margin-bottom: 12px;
+}
+.route-list .ant-form-item-label {
+  padding-bottom: 4px;
+}
+.route-list .ant-col .ant-form-item {
+  margin-bottom: 0;
+}
+.route-footer {
+  border-top: 1px solid #e8ebf1;
+  padding: 16px 24px;
+}
+.wsp-permissions .ant-checkbox-wrapper {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.wsp-permissions .wsp-page .ant-table-cell {
+  padding-block: 6px;
+}
+.wsp-permissions .wsp-heading {
+  padding: 12px 0;
+}

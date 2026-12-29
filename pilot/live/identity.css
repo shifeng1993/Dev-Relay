@@ -1,0 +1,42 @@
+#portal:empty,body.portal main>article,body.portal main>footer,body.portal #area-title,body.portal .studio-context,body.portal.gate header.studio-bar{display:none}
+header .tenant,header .tenant button,header button.person{display:flex;align-items:center;gap:12px}
+header .tenant{flex:1;min-width:0;border-left:1px solid #e0e4ef;padding-left:14px;gap:6px}
+header .tenant button,header button.person{background:none;font-size:14px;font-weight:570;border:0;padding:4px 9px}
+header .tenant button:hover,header button.person:hover{background:#f3f4fa}
+header .tenant :is(.only-project,.only-version){display:flex;align-items:center;gap:10px;font-size:14px;font-weight:570;padding:4px 9px;border-radius:7px}
+header .tenant .only-project{min-width:0;overflow:hidden;white-space:nowrap}
+header .tenant button[title="切换项目版本"],header .tenant .only-version{background:#f1efff;color:#5143cf}
+header .tenant em{font:500 12px system-ui;color:#737e93;order:0}
+header button.person{order:3;text-align:left;font-size:14px;margin-left:auto;line-height:1.4}
+header .person small{display:block;color:#67718b;margin:0;font-size:12px}
+header .portrait{width:34px;height:34px;display:grid;place-items:center;font-style:normal;background:#e8e5ff;color:#5142ce;border-radius:50%;font-size:15px}
+.chevron{width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);opacity:.68;margin:-3px 3px 0 0;order:2}
+#menu{position:fixed;inset:auto;margin:0;padding:12px;width:300px;border:1px solid #e3e6f1;box-shadow:0 16px 44px #25365222;max-height:70vh}
+#menu::backdrop{background:#12153208}
+#menu h3,#menu p,#menu>small{display:block;margin:5px 9px 9px}
+#menu button{display:block;width:100%;text-align:left;border:none;font-size:14px}
+#menu button.picked{background:#f1effe;color:#4537ca}
+#menu .danger{color:#a83a46;border-top:1px solid #e8eaf1;margin-top:6px}
+#menu button small,.project-row small{display:block;color:#68748c;font-size:12px}
+#menu code{display:block;margin:12px 6px;padding:10px}
+header.studio-bar:has(.live-link) .person{margin-left:0}
+header.studio-bar:has(.live-link) .person small{display:block}
+header.studio-bar .live-link{order:2}
+header.studio-bar #area-title{max-width:32vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+header.studio-bar button.impact-trigger{display:inline-flex;gap:6px;align-items:center;font-size:13px;white-space:nowrap;border:1px solid #dce3f2;border-radius:8px;background:#fff;color:#3852ae;padding:6px 11px;order:2}
+.impact-trigger svg{width:16px;height:16px}
+dialog.impact-panel{width:min(490px,88vw);max-height:82vh;padding:0;border:0;border-radius:18px;box-shadow:0 18px 64px #131d4125}
+.impact-panel>div{padding:22px 26px 10px}
+.impact-panel h2{font-size:19px;margin:0}
+.impact-panel small{color:#69758c;font-size:12px}
+.impact-panel button{font-size:13px;background:#f4f6fc;border:none;padding:6px 12px;border-radius:7px;color:#39445e}
+.impact-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 6px;font-size:14px;overflow-wrap:anywhere}
+.impact-item{border-top:1px solid #e6eaf3;margin-top:18px;padding-top:16px;overflow-wrap:anywhere}
+.impact-item p{margin:6px 0 9px;color:#29334e;font-size:14px}
+.impact-item span{background:#fff1db;color:#935915;border-radius:6px;padding:2px 8px;font-size:12px;white-space:nowrap}
+.impact-item .fact{background:#e2f6ef;color:#126749}
+.impact-item .waiting{background:#edf2ff;color:#405bb9}
+.impact-answer{margin:5px 0 10px;background:#f6f8fc;padding:10px 12px;border-radius:8px;font-size:13px;color:#495673;line-height:1.6}
+#project .flow-card[hidden]{display:none}
+.dictation-status:not([hidden]){position:fixed;left:50%;transform:translateX(-50%);top:65px;max-width:min(640px,80vw);padding:10px 16px;border-radius:10px;background:#24223c;color:white;box-shadow:0 8px 26px #16113322;z-index:5000;pointer-events:none;font:500 13px/1.6 system-ui;overflow-wrap:anywhere}
+:is(input,textarea)[data-dictating=yes]{outline:2px solid #7865e8!important;outline-offset:2px}

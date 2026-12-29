@@ -1,0 +1,17 @@
+{
+  "project":"巡检台",
+  "members":{
+    "lin":{"name":"林溪","role":"product","client":"dsh-product"},
+    "chen":{"name":"陈禾","role":"front","client":"codex"},
+    "wu":{"name":"吴澄","role":"back","client":"dsh-back"},
+    "lu":{"name":"陆宁","role":"qa","client":"claude"}
+  },
+  "modules":{
+    "list":{"label":"列表与下载","owner":"chen","path":"web/index.mjs"},
+    "board":{"label":"看板偏好","owner":"chen","path":"web/index.mjs"},
+    "alarm":{"label":"告警查询","owner":"wu","path":"service/index.mjs","api":"export"},
+    "account":{"label":"账号偏好","owner":"wu","path":"service/index.mjs","api":"preference"},
+    "tickets":{"label":"工单状态机","owner":"wu","path":"service/index.mjs","api":"reopen"}
+  },
+  "testOwner":"lu"
+}

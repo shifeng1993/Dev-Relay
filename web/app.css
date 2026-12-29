@@ -1,0 +1,918 @@
+body.portal {
+  min-width: 1000px;
+  background: #f7f8fb;
+}
+/* Canvas mounts hints directly on body. Ant's default portal adds a wrapper.
+   Keep both in viewport coordinates so edge hints and their alignment
+   placeholders cannot extend the document's scroll area. */
+body.portal > :is(.ant-tooltip, .ant-popover),
+body.portal > div > :is(.ant-tooltip, .ant-popover) {
+  position: fixed;
+}
+body.portal main {
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 100%;
+  max-width: none !important;
+}
+body.portal header.studio-bar,
+body.portal #project > :is(.project-head, .grid, .studio-extra),
+body.portal:not([data-view='canvas']) #project {
+  display: none !important;
+}
+body.portal #project:not(:empty) {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+body.portal #notice:not(:empty) {
+  position: fixed;
+  top: 70px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 9px 15px;
+  box-shadow: 0 6px 20px #22345617;
+  border-radius: 9px;
+  background: white;
+  z-index: 950;
+}
+body.portal .journey.pw.canvas {
+  height: calc(100dvh - 56px);
+}
+body.portal :is(.ant-btn, .ant-select, .ant-input-affix-wrapper, .ant-tag) {
+  font-family: inherit;
+}
+body.portal button:where(.ant-btn) {
+  line-height: 1.5;
+}
+.pa-app {
+  --rule: #e7e9f0;
+  --purple: #594ae5;
+  --sub: #777f92;
+  font-size: 14px;
+  line-height: 1.55;
+  color: #202534;
+}
+.pa-app .ant-typography {
+  margin: 0;
+}
+.pa-app h3.ant-typography {
+  font-size: 24px;
+  line-height: 1.45;
+  font-weight: 650;
+  letter-spacing: -0.55px;
+  margin: 0 0 7px;
+}
+.pa-app .ant-btn {
+  display: inline-flex;
+  align-items: center;
+}
+.pa-app .ant-btn .ant-btn-icon {
+  display: inline-flex;
+  align-items: center;
+}
+.pa-app .ant-btn-link {
+  padding: 0;
+  gap: 3px;
+  font-size: 13px;
+}
+.pa-app .ant-btn-text:not(:disabled):hover {
+  background: #f1f2f8;
+  color: var(--purple);
+}
+.pa-app .ant-input-prefix {
+  color: #959caf;
+  margin-right: 8px;
+}
+.pa-top,
+.pa-line,
+.pa-logo,
+.pa-layout,
+.pa-edge,
+.pa-rail,
+.pa-stack,
+.pa-login,
+.pa-zero,
+.pa-blank {
+  display: flex;
+  align-items: center;
+}
+.pa-line {
+  justify-content: space-between;
+  gap: 12px;
+}
+.pa-fill {
+  min-width: 0;
+  flex: 1;
+}
+.pa-top {
+  height: 56px;
+  gap: 5px;
+  padding: 0 20px;
+  background: #fff;
+  border-bottom: 1px solid var(--rule);
+  position: relative;
+  z-index: 7;
+}
+.pa-top > .lucide {
+  color: #98a0b1;
+  flex: none;
+}
+.pa-top .ant-btn-text {
+  padding: 0 8px;
+}
+.pa-logo {
+  gap: 10px;
+  font-size: 18px;
+  letter-spacing: -0.5px;
+  color: #222638;
+  font-weight: 700;
+}
+.pa-top .pa-logo {
+  padding-right: 22px;
+  margin-right: 8px;
+  border-right: 1px solid var(--rule);
+}
+.pa-logo > span {
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  width: 31px;
+  height: 31px;
+  color: white;
+  background: linear-gradient(145deg, #8a75ff, #5241e4 80%);
+  box-shadow:
+    inset 0 1px #ffffff29,
+    0 2px 5px #6959ee24;
+}
+.pa-ver.ant-select {
+  background: #efedff;
+  border-radius: 7px;
+  color: var(--purple);
+  height: 28px;
+  max-width: 128px;
+  font-size: 13px;
+}
+.pa-ver.ant-select .ant-select-arrow {
+  color: inherit;
+}
+.pa-elide {
+  display: inline-block;
+  max-width: min(17vw, 260px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+.pa-top .pa-who {
+  height: 46px;
+  text-align: left;
+  line-height: 1.35;
+}
+.pa-who > div {
+  max-width: 125px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.pa-who > div span {
+  display: block;
+  font-size: 11px;
+  color: var(--sub);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pa-app .ant-avatar {
+  background: #eae6ff;
+  color: #5948cd;
+  font-weight: 600;
+}
+.pa-layout {
+  height: calc(100dvh - 56px);
+  align-items: stretch;
+}
+.pa-rail {
+  flex: 0 0 208px;
+  align-items: stretch;
+  flex-direction: column;
+  gap: 5px;
+  padding: 26px 13px 14px;
+  border-right: 1px solid var(--rule);
+  background: #fff;
+  overflow: auto;
+}
+.pa-rail .pa-nav-title {
+  font-weight: 500;
+  font-size: 12px;
+  padding-left: 14px;
+  letter-spacing: 0.6px;
+  margin-bottom: 6px;
+  overflow-wrap: anywhere;
+}
+.pa-rail .ant-btn {
+  height: 41px;
+  justify-content: flex-start;
+  padding: 0 14px;
+  gap: 11px;
+  color: #51596c;
+  flex: none;
+}
+.pa-rail .ant-btn[aria-current='page'] {
+  background: #efedff;
+  color: #5242d5;
+  font-weight: 600;
+}
+.pa-rail .ant-btn .ant-badge {
+  margin-left: auto;
+}
+.pa-rail .ant-divider {
+  margin: 12px auto;
+}
+.pa-rail a.ant-btn {
+  font-size: 12px;
+  gap: 7px;
+  padding: 0 8px;
+}
+.pa-rail a .lucide {
+  margin-left: auto;
+}
+.pa-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+.pa-content {
+  padding: 34px clamp(26px, 3.2vw, 54px) 55px;
+  max-width: 1390px;
+  margin: 0 auto;
+  animation: pa-in 0.2s ease both;
+}
+.pa-content > .pa-line {
+  margin-bottom: 26px;
+}
+.pa-content .ant-card {
+  border-color: var(--rule);
+  border-radius: 14px;
+  box-shadow: 0 2px 5px #22295503;
+}
+.pa-content .ant-card-head {
+  border: 0;
+  padding: 0 22px;
+  min-height: 59px;
+}
+.pa-content .ant-card-head-title {
+  font-size: 16px;
+  font-weight: 630;
+}
+.pa-content .ant-card-body {
+  padding: 20px 22px;
+}
+.pa-content .ant-card-head + .ant-card-body {
+  padding-top: 0;
+}
+.pa-role.ant-tag {
+  margin: 0;
+  background: #f0f1f6;
+  color: #606980;
+  font-size: 12px;
+}
+.pa-directory,
+.pa-all {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr));
+  gap: 20px;
+}
+.pa-directory .ant-card {
+  overflow: hidden;
+  --ink: #7569ed;
+  --paper: #eeecff;
+  transition: 0.22s ease;
+}
+.pa-directory .ant-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 9px 24px #2229550d;
+}
+.pa-directory .ant-card-body {
+  padding: 0;
+}
+.pa-directory .tone-1 {
+  --ink: #3b91e7;
+  --paper: #e6f1ff;
+}
+.pa-directory .tone-2 {
+  --ink: #2da996;
+  --paper: #def8f6;
+}
+.pa-directory .tone-3 {
+  --ink: #c48343;
+  --paper: #fff1df;
+}
+.pa-swatch {
+  height: 142px;
+  background:
+    radial-gradient(#6a68a51f 1px, transparent 1px) 0 0 / 16px 16px,
+    var(--paper);
+  display: grid;
+  place-items: center;
+  position: relative;
+}
+.pa-swatch .ant-tag {
+  position: absolute;
+  top: 13px;
+  right: 7px;
+  color: #404963;
+  background: #ffffffd9;
+  font-weight: 600;
+}
+.pa-folder-icon {
+  width: 94px;
+  height: 62px;
+  position: relative;
+  transform: rotate(-6deg);
+  background: var(--ink);
+  border-radius: 4px 9px 9px 9px;
+  color: white;
+  box-shadow: 0 11px 22px #322c821c;
+  transition: transform 0.25s;
+}
+.pa-folder-icon:before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  width: 42px;
+  height: 10px;
+  border-radius: 6px 8px 0 0;
+  background: inherit;
+}
+.pa-folder-icon:after {
+  content: '';
+  position: absolute;
+  inset: 11px -6px -1px 4px;
+  background: linear-gradient(140deg, #fff4, transparent), var(--ink);
+  border-radius: 6px;
+  transform: skew(-9deg);
+  box-shadow:
+    0 -4px #fff,
+    0 -8px #fffb;
+}
+.pa-folder-icon svg {
+  position: absolute;
+  top: 21px;
+  left: 39px;
+  z-index: 1;
+  transform: rotate(5deg);
+}
+.ant-card:hover .pa-folder-icon {
+  transform: rotate(-1deg) scale(1.05);
+}
+.pa-folderdesc {
+  padding: 18px 20px 22px;
+}
+.pa-project-button.ant-btn {
+  display: flex;
+  justify-content: space-between;
+  height: auto;
+  width: 100%;
+  padding: 0;
+  margin: 5px 0 14px;
+  font-size: 18px;
+  font-weight: 600;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.pa-folderdesc .pa-project-button.ant-btn:hover {
+  background: none;
+}
+.pa-project-button .lucide {
+  flex: none;
+  color: var(--purple);
+}
+.pa-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.9fr) minmax(310px, 1fr);
+  gap: 20px;
+}
+.pa-stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 20px;
+  min-width: 0;
+}
+.pa-caption {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 3px;
+  align-items: flex-start;
+}
+.pa-caption .ant-btn {
+  padding: 0;
+  height: 26px;
+  gap: 6px;
+  max-width: 100%;
+}
+.pa-caption svg {
+  color: var(--purple);
+  flex: none;
+}
+.pa-caption .ant-typography,
+.pa-events .ant-typography,
+.pa-knowledge .ant-typography,
+.pa-agent .ant-typography,
+.pa-task .ant-typography {
+  font-size: 12px;
+}
+.pa-entry + .pa-entry {
+  border-top: 1px solid var(--rule);
+  padding-top: 14px;
+  margin-top: 14px;
+}
+.pa-all .pa-entry {
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  min-width: 0;
+}
+.pa-entry > .pa-line > .ant-space {
+  flex: none;
+  gap: 4px !important;
+}
+.pa-entry > .pa-line > .ant-space .ant-btn {
+  padding: 0 9px;
+}
+.pa-entry .pa-delete.ant-btn {
+  color: #667085;
+}
+.pa-entry .pa-delete.ant-btn:not(:disabled):is(:hover, :focus-visible) {
+  color: #cf1322;
+  background: #fff1f0;
+}
+.pa-preview-btn.ant-btn {
+  display: block;
+  width: 100%;
+  height: auto;
+  padding: 0;
+  margin: 0 0 14px;
+  overflow: hidden;
+  border: 1px solid #eae8f5;
+  border-radius: 10px;
+}
+.pa-preview,
+.pa-zero,
+.pa-art {
+  background:
+    radial-gradient(#6e66be28 1px, transparent 1px) center / 15px 15px,
+    #f6f6fc;
+}
+.pa-preview {
+  display: flex;
+  height: 193px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.pa-node {
+  width: 24%;
+  max-width: 148px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 10px 11px 13px;
+  border-radius: 7px;
+  box-shadow: 0 5px 11px #2630670e;
+  border: 1px solid #e2e2f0;
+  background: white;
+  transition: 0.22s ease;
+  text-align: left;
+}
+.pa-node > span {
+  font-size: 11px;
+  font-weight: 600;
+  color: #464c63;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pa-node > div > div {
+  display: flex;
+  gap: 5px;
+  margin-top: 5px;
+  background: #f2f3f8;
+  padding: 4px;
+  border-radius: 2px;
+}
+.pa-node i,
+.pa-node b {
+  height: 4px;
+  width: 55%;
+  background: #dcdfed;
+  border-radius: 2px;
+}
+.pa-node b {
+  margin-left: auto;
+  width: 22%;
+  background: #bdb5fd;
+}
+.pn1 {
+  transform: translateY(-6px);
+  border-color: #aca3f6;
+}
+.pn1 > div > div:last-child,
+.pn2 b {
+  background: #7769ec;
+}
+.pn1 > div > div:last-child > * {
+  visibility: hidden;
+}
+.pn2 b {
+  background: #93d6c8;
+}
+.pa-preview-btn:hover .pa-node {
+  transform: translateY(-4px) scale(1.035);
+}
+.pa-edge {
+  color: #8577e8;
+  width: 8%;
+}
+.pa-edge:before {
+  content: '';
+  flex: 1;
+  background: #8577e8;
+  height: 1px;
+  margin-right: -5px;
+}
+.pa-events .pa-line {
+  justify-content: flex-start;
+  padding: 12px 0;
+  border-bottom: 1px solid #eff0f4;
+  overflow-wrap: anywhere;
+}
+.pa-events .pa-line:last-child {
+  border: none;
+  padding-bottom: 0;
+}
+.pa-events .pa-line:first-child {
+  padding-top: 3px;
+}
+.pa-events .ant-btn {
+  max-width: 210px;
+  overflow: hidden;
+}
+.pa-events .ant-btn span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pa-zero,
+.pa-blank {
+  justify-content: center;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: 10px;
+  text-align: center;
+}
+.pa-zero {
+  min-height: 240px;
+  padding: 20px;
+}
+.pa-zero b {
+  font-size: 16px;
+}
+.pa-zero .ant-space {
+  margin-top: 9px;
+}
+.pa-sketch {
+  color: var(--purple);
+}
+.pa-blank {
+  padding: 21px 0 28px;
+}
+.pa-empty-icon {
+  display: grid;
+  place-items: center;
+  background: #f3f4fc;
+  width: 49px;
+  height: 49px;
+  color: #979ac7;
+  border-radius: 15px;
+}
+.pa-knowledge.ant-btn,
+.pa-agent .ant-btn {
+  justify-content: flex-start;
+  text-align: left;
+  padding: 5px;
+  gap: 10px;
+}
+.pa-knowledge.ant-btn {
+  height: 55px;
+}
+.pa-knowledge .ant-typography,
+.pa-agent .ant-typography {
+  margin-left: auto;
+}
+.pa-agent {
+  padding-top: 13px;
+  border-top: 1px solid var(--rule);
+}
+.pa-symbol {
+  width: 35px;
+  height: 35px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: #eeeaff;
+  color: #7054e1;
+}
+.pa-symbol.implementation {
+  background: #e4f1ff;
+  color: #4089cd;
+}
+.pa-task {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 12px 0;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+.pa-task + .pa-task {
+  border-top: 1px solid var(--rule);
+}
+.pa-gap {
+  margin: 24px 0 12px;
+}
+.pa-loading {
+  padding: 80px;
+  text-align: center;
+}
+.pa-detail img {
+  max-width: 100%;
+  max-height: 290px;
+}
+.pa-login {
+  min-height: 100dvh;
+  justify-content: center;
+  background: #f6f7fc;
+}
+.pa-login-card {
+  display: grid;
+  grid-template-columns: 1.08fr 1fr;
+  width: 945px;
+  min-height: 536px;
+  background: white;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 22px 80px #26335911;
+  border: 1px solid #e8e9f3;
+  animation: pa-in 0.3s;
+}
+.pa-login .ant-form {
+  padding: 64px 58px;
+  align-self: center;
+}
+.pa-login .ant-form-item:first-of-type {
+  margin-top: 30px;
+}
+.pa-login .ant-btn {
+  margin: 10px 0 12px;
+}
+.pa-login .ant-form label {
+  font-size: 14px;
+}
+.pa-art {
+  padding: 36px 45px;
+  background-color: #eeefff;
+  display: flex;
+  flex-direction: column;
+  gap: 45px;
+}
+.pa-art h2.ant-typography {
+  margin-bottom: 10px;
+}
+.pa-demo {
+  position: relative;
+  align-self: center;
+  width: 295px;
+}
+.pa-window {
+  height: 180px;
+  border: 4px solid #ffffffc9;
+  border-radius: 14px;
+  box-shadow: 0 17px 44px #5956a21a;
+  background: #fafaff;
+  transform: rotate(-5deg);
+}
+.pa-window > div {
+  display: flex;
+  gap: 7px;
+  padding: 14px;
+  border-bottom: 1px solid #ebeafe;
+}
+.pa-window > div + div {
+  border: none;
+  gap: 15px;
+}
+.pa-window i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #beb7fd;
+}
+.pa-window span {
+  width: 52px;
+  background: #e6e5ff;
+  border-radius: 5px;
+}
+.pa-window > div > div {
+  flex: 1;
+}
+.pa-window b {
+  display: block;
+  background: #ececf9;
+  height: 19px;
+  border-radius: 5px;
+  margin-bottom: 7px;
+}
+.pa-window b:nth-child(3) {
+  background: #dad7fb;
+}
+.pa-outline {
+  position: absolute;
+  left: 64px;
+  top: 96px;
+  width: 206px;
+  height: 42px;
+  border: 2px solid #6852ec;
+  border-radius: 4px;
+  transform: rotate(-5deg);
+  color: #6852ec;
+}
+.pa-outline svg {
+  position: absolute;
+  right: -18px;
+  bottom: -20px;
+}
+.pa-bubble {
+  position: absolute;
+  right: -28px;
+  top: 158px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: #6655e9;
+  color: white;
+  padding: 12px 18px;
+  border-radius: 10px;
+  box-shadow: 0 8px 14px #524d991c;
+}
+@media (max-width: 1180px) {
+  .pa-rail {
+    flex-basis: 180px;
+    padding-inline: 8px;
+  }
+  .pa-content {
+    padding: 25px 22px;
+  }
+  .pa-grid {
+    gap: 14px;
+    grid-template-columns: minmax(0, 1.6fr) minmax(290px, 1fr);
+  }
+  .pa-content .ant-card-body {
+    padding-inline: 16px;
+  }
+  .pa-top {
+    padding: 0 10px;
+    gap: 2px;
+  }
+  .pa-top .pa-logo {
+    padding-right: 12px;
+  }
+  .pa-caption .pa-elide {
+    max-width: 135px;
+  }
+}
+@keyframes pa-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.portal * {
+    transition-duration: 0.001ms !important;
+    animation-duration: 0.001ms !important;
+  }
+}
+.pa-control {
+  display: contents;
+}
+.journey.pw .art .art-btn.ant-btn {
+  height: auto;
+}
+.journey.pw .art :is(.art-aside, .ve-side) .ant-select .ant-select-selection-search-input {
+  height: 100%;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.journey.pw .art .ant-select {
+  margin-top: 6px;
+}
+.journey.pw .art .ant-select-dropdown {
+  position: absolute;
+}
+.journey.pw .art .ant-upload-wrapper input[type='file'] {
+  display: none;
+}
+.journey.pw .art .ant-input:focus {
+  border-color: #6856e3;
+  box-shadow: 0 0 0 2px #6557ef1a;
+}
+@media (max-width: 1180px) {
+  .pa-directory .ant-card-body {
+    padding-inline: 0;
+  }
+  .pa-top .pa-elide {
+    max-width: 150px;
+  }
+}
+.pa-head > div:first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pa-head > .ant-space {
+  flex-shrink: 0;
+}
+.pa-content .ant-list-item-meta-description {
+  overflow-wrap: anywhere;
+}
+.pa-all .pa-caption .pa-elide {
+  max-width: 135px;
+}
+.pa-all .pa-line {
+  flex-wrap: wrap;
+}
+/* Ant Design positions the close icon absolutely. Align it with the first title line including actions. */
+.ant-modal:not(.ant-modal-confirm) .ant-modal-content > .ant-modal-header .ant-modal-title {
+  min-height: 36px;
+  line-height: 36px;
+  padding-right: 40px;
+}
+.ant-modal:not(.ant-modal-confirm) .ant-modal-content > button.ant-modal-close {
+  width: 32px;
+  height: 32px;
+  top: 22px;
+  right: 20px;
+}
+.ant-modal.wsp-modal .ant-modal-content > .ant-modal-header .ant-modal-title {
+  padding-right: 0;
+}
+.ant-modal.wsp-modal .ant-modal-content > button.ant-modal-close {
+  top: 14px;
+}
+.ant-modal .ant-modal-title > .ant-flex {
+  min-height: 36px;
+}
+.wsp-context {
+  padding: 7px 24px;
+  border-bottom: 1px solid #eceef4;
+  display: flex;
+  min-width: 0;
+}
+
+/* Full-screen editors have their own button palette. Keep standard modal controls above it. */
+.journey.pw .patrol-decision .ant-modal-footer .ant-btn {
+  padding-inline: 15px;
+  height: 35px;
+  border-radius: 8px;
+}
+.journey.pw .patrol-decision .ant-modal-footer .ant-btn-primary {
+  background: #594ae5;
+  color: white;
+  border-color: transparent;
+}
+.journey.pw .patrol-decision .ant-modal-footer .ant-btn-dangerous {
+  background: #cf1322;
+}
+.journey.pw .patrol-decision .ant-modal-footer .ant-btn-primary:hover {
+  filter: brightness(1.12);
+}
+.studio-bar .status-account {
+  order: 3;
+  margin-left: auto;
+}
+.studio-bar:has(.live-link) .status-account {
+  margin-left: 0;
+}
+.pa-inbox .ant-card-body {display:grid;gap:18px;overflow-wrap:anywhere}
+.pa-inbox .ant-segmented {justify-self:start;max-width:100%;overflow-x:auto}
+.pa-inbox .ant-segmented-item-label {padding:3px 15px}
+.pa-inbox .ant-list-item {padding:20px 4px}
+.pa-inbox .ant-list-item:last-child {padding-bottom:0}

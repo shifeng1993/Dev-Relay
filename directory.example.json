@@ -1,0 +1,8 @@
+{
+  "url": "ldap://directory.example.invalid:389",
+  "base": "ou=People,dc=example,dc=invalid",
+  "bind": "uid={id},ou=People,dc=example,dc=invalid",
+  "number": "uid",
+  "name": "displayName",
+  "department": "departmentNumber"
+}

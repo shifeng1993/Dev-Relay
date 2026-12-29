@@ -1,0 +1,18 @@
+[Unit]
+Description=Patrol collaboration Hub
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=patrol
+WorkingDirectory=/opt/patrol
+Environment=PATROL21_HOME=/var/lib/patrol
+ExecStart=/usr/bin/node /opt/patrol/run.mjs serve --directory /opt/patrol/directory.json
+UMask=0077
+NoNewPrivileges=true
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

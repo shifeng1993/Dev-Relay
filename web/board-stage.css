@@ -1,0 +1,576 @@
+.is-react .cv-root:has(> .bs-side) {
+  --bs-width: clamp(290px, 23vw, 365px);
+  grid-template-columns: var(--rail) minmax(0, 1fr) var(--bs-width);
+}
+.is-react.compact .cv-root:has(> .bs-side) {
+  grid-template-columns: 0 minmax(0, 1fr) var(--bs-width);
+}
+.is-react .bs-side {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: #fff;
+  border-left: 1px solid #e4e7f0;
+  display: flex;
+  flex-flow: column;
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  font-size: 13px;
+  line-height: 1.65;
+  color: #242839;
+}
+.bs-side header {
+  height: 50px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid #ebedf4;
+  padding: 0 18px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.bs-side header svg {
+  color: #5542db;
+}
+.bs-thread {
+  flex: 1 0 auto;
+  padding: 22px 18px;
+  overflow-wrap: anywhere;
+}
+.bs-thread p {
+  color: #636f84;
+  margin: 8px 0 14px;
+  font-size: 13px;
+}
+.bs-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+  line-height: 1.55;
+  font-weight: 600;
+}
+.bs-example,
+.bs-quote {
+  border-radius: 10px;
+  background: #f6f7fa;
+  color: #535d72;
+  font-size: 12px;
+  line-height: 1.75;
+  padding: 11px 13px;
+}
+.bs-quote {
+  margin: 12px 0;
+  background: #f1f0ff;
+  color: #4d458a;
+  white-space: pre-wrap;
+  max-height: 140px;
+  overflow: auto;
+}
+.bs-change {
+  padding: 12px 0;
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  line-height: 1.55;
+  border-bottom: 1px solid #eef0f5;
+}
+.bs-change svg {
+  color: #1e9775;
+  margin-top: 3px;
+}
+.bs-actions {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.is-react .cv-root .bs-side .bs-actions .ant-btn {
+  border: 1px solid #dce0ec;
+}
+.bs-actions .ant-btn-primary {
+  grid-column: 1/-1;
+}
+.bs-input {
+  padding: 0 14px 14px;
+}
+.bs-input .cp {
+  margin: 0;
+}
+.is-react .cv-root .bs-side .ant-btn-primary {
+  width: 100%;
+  height: 36px;
+  background: #5746e8;
+  color: #fff;
+}
+.is-react .cv-root .bs-side .ant-btn-primary:not(:disabled):hover {
+  background: #4637cd;
+  color: #fff;
+}
+.is-react .cv-root .bs-side .ant-btn-primary:disabled {
+  background: #ecebf6;
+  color: #8989a4;
+}
+.bs-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #5947dc;
+  margin-top: 14px;
+}
+.bs-side .art-tip {
+  font-size: 12px;
+  line-height: 1.55;
+}
+.is-react .cv-root .bs-version.ant-btn {
+  width: 100%;
+  justify-content: start;
+  gap: 12px;
+  padding: 11px 12px;
+  font-size: 13px;
+  border: 1px solid #e6e9f2;
+}
+.bs-versions {
+  display: grid;
+  gap: 8px;
+}
+.bs-version svg {
+  margin-left: auto;
+  color: #818ba0;
+}
+.is-react .cv-root .bs-version.ant-btn[aria-current='true'] {
+  color: #5542db;
+  border-color: #dedaff;
+  background: #f5f4ff;
+}
+.bs-context {
+  font-size: 12px;
+  color: #63718a;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-bottom: 6px;
+}
+.bs-input {
+  flex: none;
+}
+.bs-side .bs-thread {
+  flex: 1 1 auto;
+  min-height: 155px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.bs-side .bs-actions {
+  position: sticky;
+  bottom: -22px;
+  background: white;
+  padding: 8px 0;
+}
+.is-react .bs-overview > .cv-slot > .j-grid,
+.is-react .cv-root .bs-review > .tool-dock,
+.is-react .bs-overview > .cv-slot > .j-line {
+  display: none !important;
+}
+.bs-stage {
+  flex: 1;
+  min-height: 0;
+  animation: cv-in 0.16s ease-out;
+}
+.bs-stage > small {
+  position: absolute;
+  left: 16px;
+  top: 12px;
+  background: #ffffffeb;
+  border-radius: 7px;
+  padding: 6px 10px;
+  color: #687286;
+  border: 1px solid #e4e7f0;
+  pointer-events: none;
+  font-size: 12px;
+}
+.bs-stage .art-board {
+  cursor: pointer;
+}
+.bs-stage .art-board:hover .j-screen {
+  box-shadow: 0 0 0 calc(2px * var(--inv)) #9286ef;
+}
+.bs-stage .art-arrows {
+  z-index: 1;
+  pointer-events: none;
+}
+.bs-stage .art-arrows g {
+  opacity: 0.49;
+  transition: opacity 140ms ease;
+}
+.bs-stage .art-arrows.single-trigger g:not(.focus) {
+  opacity: 0.19;
+}
+.bs-stage .art-arrows g.focus {
+  opacity: 1;
+  filter: drop-shadow(0 1px 1px #fff);
+}
+.bs-stage .art-arrows circle {
+  fill: #8892aa;
+  stroke: #fff;
+  stroke-width: calc(1.2px * var(--inv));
+}
+.bs-stage .art-arrows .focus circle {
+  fill: #6049eb;
+}
+.bs-stage .art-board .j-screen:not([inert]) .j-actions [data-link-to] {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.bs-stage .art-board .j-actions [data-link-to][data-conditional] {
+  border-style: dashed;
+}
+.bs-stage .art-board .j-actions .bs-linked-trigger {
+  outline: calc(1.5px * var(--inv)) solid #988afa;
+  outline-offset: calc(1px * var(--inv));
+}
+.bs-stage .art-board .j-actions [data-link-to]:is(:hover, [aria-pressed='true']) {
+  outline: calc(2px * var(--inv)) solid #5641d8;
+  outline-offset: calc(2px * var(--inv));
+  box-shadow: 0 0 0 calc(5px * var(--inv)) #6449ee24;
+}
+.bs-stage .art-board .j-actions [data-link-to][aria-pressed='true'] {
+  color: white;
+  background: #5746e8;
+  border-color: #5746e8;
+}
+.bs-stage .art-label {
+  font-size: 12px;
+}
+.bs-edges {
+  display: flex;
+  gap: 8px;
+  overflow: auto;
+  scrollbar-width: thin;
+  flex: none;
+  max-width: 100%;
+  padding: 12px 18px 0;
+}
+.is-react .cv-root .bs-edges .ant-btn {
+  background: white;
+  border: 1px solid #e1e4ef;
+  font-size: 12px;
+  height: 30px;
+  gap: 6px;
+  padding: 0 10px;
+}
+.bs-edges svg,
+.bs-edges strong {
+  color: #5746e8;
+  font-weight: 550;
+}
+.bs-toggle .ant-segmented-item-label {
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  padding: 0 9px;
+}
+.bs-toggle .ant-segmented-item-icon {
+  display: inline-flex;
+}
+.bs-toggle .ant-segmented-item-selected {
+  color: #5746e8;
+}
+.is-react .cv-root .canvas-location {
+  min-width: 0;
+}
+.is-react .cv-root .canvas-zoom .ant-btn {
+  padding-inline: 7px;
+}
+.is-react .cv-root .canvas-zoom .device-choice {
+  width: 99px;
+}
+@media (max-height: 800px) {
+  .bs-side header {
+    height: 46px;
+  }
+  .bs-thread {
+    padding-block: 16px;
+  }
+}
+@media (max-width: 1380px) {
+  .is-react .cv-root .canvas-zoom {
+    gap: 1px;
+  }
+  .is-react .cv-root .j-head {
+    gap: 3px;
+    padding: 0 8px;
+  }
+  .is-react .cv-root .scale-control {
+    padding-left: 3px;
+    margin-left: 1px;
+  }
+  .is-react .cv-root .scale-control .ant-btn {
+    padding-inline: 5px;
+  }
+}
+@media (max-width: 1240px) {
+  .is-react .cv-root:has(> .bs-side) {
+    --rail: 184px;
+    --bs-width: 268px;
+  }
+  .is-react .cv-root:has(> .bs-side) .canvas-location > small,
+  .is-react .cv-root:has(> .bs-side) .canvas-location > span {
+    display: none;
+  }
+}
+@media (max-width: 1100px) {
+  .is-react .cv-root:has(> .bs-side) .canvas-zoom .scale-control .ant-btn:not(.canvas-fit) {
+    display: none;
+  }
+  .bs-toggle .ant-segmented-item-icon {
+    display: none;
+  }
+}
+
+@media (max-width: 1180px) {
+  .is-react .cv-root .tool-dock .j-modes .ant-btn {
+    padding-inline: 8px;
+    gap: 5px;
+  }
+}
+
+.is-react .cv-root .tool-dock[hidden] {
+  display: none;
+}
+.is-react .cv-root .canvas-zoom .bs-agent-toggle[aria-expanded='false'] {
+  gap: 4px;
+  color: #5847dd;
+  background: #f3f1ff;
+  font-weight: 550;
+  font-size: 13px;
+}
+
+.is-react .cv-root .j-head .bs-toggle {
+  grid-column: 2;
+  padding: 3px;
+  border-radius: 9px;
+  background: #f1f3f8;
+}
+.is-react .cv-root .bs-toggle .ant-segmented-item-label {
+  padding-inline: 11px;
+  font-size: 13px;
+  line-height: 28px;
+}
+.bs-toggle .ant-segmented-item-selected {
+  font-weight: 560;
+}
+.bs-toggle .ant-segmented-item-icon {
+  vertical-align: middle;
+}
+.is-react .cv-root .bs-tools {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 5px;
+  padding-left: 7px;
+  margin-left: 4px;
+  border-left: 1px solid var(--line);
+}
+.is-react .cv-root .bs-tools .ant-btn[aria-pressed='true'] {
+  background: var(--wash);
+  color: var(--brand);
+}
+.is-react .cv-root .canvas-right .canvas-zoom .bs-agent-toggle[aria-expanded='false'] {
+  background: #efedff;
+  color: #5040ce;
+  padding-inline: 11px;
+  gap: 5px;
+}
+.is-react .cv-root .canvas-zoom .bs-agent-toggle[aria-expanded='false']:not(:disabled):hover {
+  background: #e5e1ff;
+}
+.is-react .cv-root .bs-agent-toggle .bs-edit-label {
+  margin-left: -2px;
+}
+.bs-edges-title {
+  color: #657186;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.is-react .cv-root .bs-edges {
+  padding: 10px 18px 0;
+  gap: 7px;
+  align-items: center;
+}
+.is-react .cv-root .bs-edges .ant-btn {
+  height: 28px;
+  border-radius: 7px;
+  color: #526077;
+  max-width: min(340px, 65%);
+  min-width: 0;
+  flex: none;
+  font-weight: 460;
+}
+.bs-edges .ant-btn :is(strong, span) {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.is-react .cv-root .bs-edges .ant-btn:hover {
+  border-color: #ccc6fa;
+  background: #faf9ff;
+}
+.is-react .cv-root .bs-stage .art-arrows :is(path, polyline) {
+  fill: none;
+  stroke-width: calc(1.25px * var(--inv));
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: none;
+  stroke: #9fa9c2;
+}
+.is-react .cv-root .bs-stage .art-arrows path[data-conditional] {
+  stroke-dasharray: calc(6px * var(--inv)) calc(4px * var(--inv));
+}
+.is-react .cv-root .bs-stage .art-arrows g.focus :is(path, polyline) {
+  stroke: #6955ee;
+  stroke-width: calc(2px * var(--inv));
+}
+.bs-stage .art-board.linked .j-screen,
+.bs-stage .art-board.linked .j-screen.j-dialog {
+  box-shadow:
+    0 0 0 calc(2px * var(--inv)) #9482f6,
+    0 0 0 calc(5px * var(--inv)) #745bf014;
+}
+.bs-stage .art-board.linked .art-label b {
+  color: #5041c4;
+}
+.bs-stage .art-board.linked .art-label span {
+  background: #e6e0ff;
+  color: #4932c2;
+}
+.bs-stage .art-board[data-presentation='dialog'] .art-label {
+  max-width: calc((min(520px, var(--board-width) - 36px) + 72px) / var(--inv));
+}
+.bs-stage .art-board[data-presentation='dialog'] .art-label .bs-dialog-title:before {
+  content: none;
+}
+.bs-stage .art-board:focus-visible {
+  outline: none;
+}
+.bs-stage .art-board[data-presentation='dialog'].picked .art-label span {
+  background: #5746e8;
+}
+.bs-stage .art-board:focus-visible .j-screen {
+  outline: calc(2px * var(--inv)) solid var(--brand);
+}
+.bs-stage .art-label span.bs-edited {
+  background: #e6e2ff;
+  color: #4b3ece;
+}
+.bs-stage .art-board:has(.bs-edited) .j-screen {
+  box-shadow: 0 0 0 calc(1px * var(--inv)) #b7adf4;
+}
+.is-react .cv-root .bs-stage .bs-tidy {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  padding: 0 10px;
+  border: 1px solid #e4e7f0;
+  background: white;
+  height: 32px;
+  font-size: 12px;
+}
+.is-react .cv-root .bs-side header {
+  padding-inline: 16px 10px;
+  gap: 7px;
+  white-space: nowrap;
+}
+.is-react .cv-root .bs-side header .ant-btn {
+  flex: none;
+  margin-left: auto;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: #6a7388;
+}
+.bs-side header .ant-btn svg {
+  color: inherit;
+}
+.bs-side .bs-thread {
+  padding: 18px 16px;
+  scrollbar-width: thin;
+}
+.bs-context strong {
+  color: #3f4b64;
+  font-weight: 550;
+}
+.bs-side .bs-caption {
+  font-size: 15px;
+  font-weight: 620;
+  margin-top: 8px;
+}
+.bs-side .bs-caption:first-child {
+  margin-top: 0;
+}
+.bs-side .bs-thread p {
+  margin: 7px 0 14px;
+  color: #70798d;
+  line-height: 1.75;
+}
+.bs-starters {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.is-react .cv-root .bs-starters .ant-btn {
+  justify-content: flex-start;
+  width: 100%;
+  gap: 10px;
+  padding: 0 11px;
+  height: 39px;
+  font-weight: 500;
+  color: #3e4961;
+  border: 1px solid #e4e7ef;
+  background: #fff;
+  border-radius: 8px;
+}
+.bs-starter svg:first-child {
+  color: var(--brand);
+}
+.bs-starter svg:last-child {
+  margin-left: auto;
+  color: #9ca5b7;
+}
+.is-react .cv-root .bs-starters .ant-btn:hover {
+  background: #f6f5ff;
+  border-color: #d8d4fc;
+}
+.bs-side .bs-actions {
+  bottom: -18px;
+  box-shadow: 0 -8px 10px #ffffffee;
+}
+.is-react .cv-root .bs-version.ant-btn {
+  height: auto;
+  white-space: normal;
+  line-height: 1.6;
+}
+@container walk-stage (max-width:930px) {
+  .bs-edit-label {
+    display: none;
+  }
+  .is-react .cv-root .j-head .bs-toggle .ant-segmented-item-label {
+    padding-inline: 7px;
+    font-size: 12px;
+  }
+  .is-react .cv-root .bs-tools {
+    padding-left: 4px;
+    margin-left: 2px;
+    gap: 2px;
+  }
+}
+.is-react .cv-root .canvas-right .j-head .bs-toggle {
+  min-width: 0;
+  width: max-content;
+  justify-self: center;
+}
