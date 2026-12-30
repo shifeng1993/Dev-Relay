@@ -1,4 +1,5 @@
 // Trusted Alerts workspaces only. No arbitrary commands, shared DB or inherited service credentials.
+import {environment,command} from './local-process.mjs'
 import {spawn} from 'node:child_process'
 import {existsSync,readFileSync,mkdirSync,mkdtempSync,realpathSync,rmSync,writeFileSync,symlinkSync} from 'node:fs'
 import {join,dirname,isAbsolute} from 'node:path'
@@ -37,34 +38,6 @@ const stop=async child=>{
  const timer=setTimeout(()=>child.kill('SIGKILL'),5500)
  await done
  clearTimeout(timer)
-}
-function environment(cwd){
- const env={HOME:cwd,TMPDIR:cwd,TEMP:cwd,TMP:cwd,LANG:'en_US.UTF-8',USERPROFILE:cwd}
- for(const key of ['PATH','SystemRoot','WINDIR','ComSpec','PATHEXT','ProgramFiles','ProgramFiles(x86)'])
-  if(process.env[key])env[key]=process.env[key]
- return env
-}
-// Child groups have bounded output and lifetime. The socket and datadir belong to this run only.
-async function command(cmd,args,cwd,env,timeout=35000){
- const child=spawn(cmd,args,{env,cwd,windowsHide:true,stdio:['ignore','pipe','pipe'],detached:!windows})
- let stdout='',stderr='',timed=false
- const capture=stream=>stream.setEncoding('utf8')
- capture(child.stdout).on('data',s=>stdout=(stdout+s).slice(-32768))
- capture(child.stderr).on('data',s=>stderr=(stderr+s).slice(-32768))
- const timer=setTimeout(()=>{
-  timed=true
-  if(!child.pid)return
-  if(!windows){try{process.kill(-child.pid,'SIGKILL')}catch{}}
-  else {
-   const killer=spawn(join(process.env.SystemRoot,'System32','taskkill.exe'),['/T','/F','/PID',String(child.pid)],{env,stdio:'ignore',windowsHide:true})
-   killer.on('error',()=>child.kill())
-  }
- },timeout)
- try{
-  const [code]=await once(child,'close')
-  if(timed)throw Error('timeout')
-  return {code,stdout,stderr}
- }finally{clearTimeout(timer)}
 }
 function diagnostic(stage,stderr){
  const lines=stderr.split(/\r?\n/).filter(s=>!s.includes('node_modules')&&/AssertionError|Error:|SyntaxError|ERROR|[.]m?jsx?:\d+|waiting for|actual:|expected:|assignee=/.test(s))

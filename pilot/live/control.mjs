@@ -1,5 +1,9 @@
+import {ciVersions} from './ci.mjs'
+import {webShowcases} from './delivery.mjs'
+import {technicalControl,template,setTemplate} from './technical.mjs'
+import {components,baselines,pin} from './baseline.mjs'
 import {designs,designAction} from './designs.mjs'
-import {advance,move,origins,state,syncPlan,validHead} from './git-context.mjs'
+import {advance,move,origins,state,syncPlan,validHead,trackKey} from './git-context.mjs'
 import {profileFor,setAgent,online,touch} from './background.mjs'
 import {tasks,operate,handoffs} from './collab.mjs'
 import {preferences} from './relay.mjs'
@@ -29,7 +33,8 @@ function defaults(allowCapture){
 }
 export function prepareControl(db){
   const upgrading=!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='project_policy'").get()
-  db.exec(`CREATE TABLE IF NOT EXISTS project_access(project TEXT,staff TEXT,mode TEXT,PRIMARY KEY(project,staff,mode));
+  db.exec(`CREATE TABLE IF NOT EXISTS technical_templates(project TEXT PRIMARY KEY,name TEXT,text TEXT,revision INTEGER);
+    CREATE TABLE IF NOT EXISTS project_access(project TEXT,staff TEXT,mode TEXT,PRIMARY KEY(project,staff,mode));
     CREATE TABLE IF NOT EXISTS project_policy(project TEXT PRIMARY KEY,rules TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS project_audit(seq INTEGER PRIMARY KEY,project TEXT,actor TEXT,action TEXT,at TEXT,detail TEXT);`)
   // Snapshot existing projects once. Never infer project managers from old admin grants.
@@ -94,7 +99,7 @@ export function registerVersion(db,no,version){
     db.prepare('INSERT OR IGNORE INTO project_policy VALUES(?,?)').run(no,JSON.stringify(rules))
   }
 }
-function create(db,scope,title,staff,copy){
+function create(db,scope,title,staff,copy,inherit){
   const {projectNo:no,projectVersion:v}=scope
   const book=newBook(title),dir=space(scope)
   check(!existsSync(dir),'scope_exists')
@@ -105,11 +110,32 @@ function create(db,scope,title,staff,copy){
     norms=transact(space(from),from,(_,s)=>s.book?.norms)
     check(norms&&!norms.sample&&norms.revision===copy.revision,'stale_library')
   }
-  registerVersion(db,no,v)
+  let inherited
+  if(inherit){
+    const from=scopeOf(no,inherit)
+    check(db.prepare('SELECT 1 FROM versions WHERE project=? AND version=?').get(no,inherit),'no_access')
+    const all=routes(db,no),rows=all.filter(r=>r.projectVersion===inherit)
+    inherited=transact(space(from),from,(_,s)=>{
+      const tracks={},inventory={}
+      for(const r of components(db,s)){
+        const k=trackKey(r.repository,r.branch)
+        if(r.commit)tracks[k]={repository:r.repository,branch:r.branch,head:r.commit,via:'inherit',history:[]}
+        if(r.facts)inventory[k]=s.inventory[k]
+      }
+      return {tracks,inventory,baselines:s.baselines}
+    })
+    registerVersion(db,no,v)
+    routes(db,no,[...all,...rows.map(r=>({...r,projectVersion:v}))])
+  }else registerVersion(db,no,v)
   mkdirSync(dir,{mode:0o700})
   try{
     transact(dir,scope,(_,s)=>{
       s.mode='employee-session';s.book=book
+      if(inherited){
+        s.book.gitTracks=inherited.tracks
+        s.inventory=inherited.inventory
+        s.baselines=inherited.baselines
+      }
       if(norms){
         commit(s,'norms',0,norms.baseline,norms.items,staff,'admin')
         s.book.journal.at(-1).record.copiedFrom={version:copy.version,revision:copy.revision}
@@ -168,10 +194,17 @@ export function control(db,me,body){
   if(op==='create'){
     const exists=!!db.prepare('SELECT 1 FROM versions WHERE project=?').get(no)
     check(exists?rights.version&&body.existing===true:global&&body.existing===false,'project_conflict')
-    create(db,scope,body.title,who,body.copy)
+    if(body.inherit)check(exists&&rights.routes,'no_access')
+    create(db,scope,body.title,who,body.copy,body.inherit)
     return {ok:true}
   }
   check(db.prepare('SELECT 1 FROM versions WHERE project=? AND version=?').get(no,v),'no_access')
+  if(op==='tech_template'){
+    check(rights.norms,'no_access')
+    const result=setTemplate(db,no,body)
+    audit(db,no,who,op,'技术设计模板 · '+result.revision)
+    return result
+  }
   if(['presence','research','mine','settings','ding','offline','seen','assign','agent'].includes(op)){
     check(member,'no_access')
     if(op==='presence'){
@@ -218,6 +251,25 @@ export function control(db,me,body){
   }
   return transact(space(scope),scope,(store,s)=>{
     const b=s.book
+    if(['technical','tech_version','tech_review'].includes(op)){
+      check(b,'book_required')
+      const canReview=manage||member?.roles.some(r=>['pm','front','back','devtest'].includes(r))
+      const result=technicalControl(s,body,who,canReview)
+      if(op!=='technical')return result
+      const {name,revision}=template(db,no)
+      return {...result,canReview,canImport:rights.norms,template:{name,revision}}
+    }
+    if(op==='showcase'){
+      check(b&&typeof body.id==='string'&&body.id,'missing_section')
+      const allowed=manage||member?.roles.some(r=>['front','back','devtest'].includes(r))
+      return {demos:webShowcases(db,s,team(db,no).roles,body.id,allowed)}
+    }
+    if(op==='baseline'){
+      check(rights.routes,'no_access')
+      const result=pin(s,components(db,s),body.product,body.stamp)
+      audit(db,no,who,'baseline',v+' · '+(body.product||'默认产品')+' · '+result.components+' 个组件')
+      return result
+    }
     if(op==='search')return {...scope,...lookup(b,body.query)}
     if(op==='design'){
       const writer=manage||member?.roles.some(r=>['pm','ui','product'].includes(r))
@@ -229,7 +281,7 @@ export function control(db,me,body){
       const config=manage?{...full,routes:rights.routes?full.routes:[]}:rights.routes?{routes:full.routes,stamp:full.stamp}:null
       const people=manage?Object.fromEntries([...new Set(roles.flatMap(r=>config.roster[r]))].map(id=>
         [id,db.prepare('SELECT name,department FROM directory_people WHERE staff=?').get(id)??{}])):{}
-      return {...scope,designUpdates:designs(b,who).filter(x=>x.unread).length,title:b.title,manage,rights,config,people,knowledge:inspect(b,true),maintenance:{
+      return {...scope,showcases:s.delivery?webShowcases(db,s,team(db,no).roles):[],...(rights.routes?{baselines:ciVersions(s,baselines(s,components(db,s)))}:{}),designUpdates:designs(b,who).filter(x=>x.unread).length,title:b.title,manage,rights,config,people,knowledge:inspect(b,true),maintenance:{
           pending:b.recheck??[],sources:Object.values(b.gitTracks??{}).map(({history,...info})=>info)
         },norms:b.norms,implementation:b.implementation,
         history:b.journal.filter(x=>x.op==='knowledge').slice(-24).reverse(),
@@ -268,12 +320,17 @@ export function control(db,me,body){
   })
 }
 
-export function captureInfo(db,scope,who,role,book){
+export function captureInfo(db,scope,who,role,book,inventory){
   const enabled=capabilities(db,scope.projectNo,who).captureRoles.includes(role)&&!libs.some(lib=>book[lib]?.sample)
   if(!enabled)return {enabled:false}
   const sources=routes(db,scope.projectNo).filter(r=>r.projectVersion===scope.projectVersion)
-  return {enabled:true,sources:syncPlan(book,sources),baseRevision:book.implementation?.revision??0,
-    instruction:'在已授权的当前仓库匹配 repository、branch。只读核对已推送的分支提交。与 head 不同或 gap、mixed 为真时，先按 patrol_sync 说明增量核查。优先用 patrol_capture 补齐 pending，确认已删除且无替代时用 patrol_retire；初次仅采集任务相关实现。无仓库或无权限跳过，不要求用户维护。'}
+  const plan=syncPlan(book,sources)
+  if(inventory)for(const r of plan){
+    if(validHead(r.head)&&!r.deleted&&!r.gap&&!r.mixed&&inventory[trackKey(r.repository,r.branch)]?.commit!==r.head)
+      r.inventoryPending=true
+  }
+  return {enabled:true,sources:plan,baseRevision:book.implementation?.revision??0,
+    instruction:'在已授权的当前仓库匹配 repository、branch。只读核对已推送的分支提交。与 head 不同或 gap、mixed 为真时，先按 patrol_sync 说明增量核查。优先用 patrol_capture 补齐 pending，确认已删除且无替代时用 patrol_retire；初次仅采集任务相关实现。已授权且本地与已推送的 head 一致时，若 inventoryPending 为真且本轮未采集，调用一次 patrol_sync（before 和 commit 均填 head，changedTopics 填 []）。sync 或 capture 后检查 inventory 回执。没有自动索引时从当前提交的静态路由和接口定义提取元数据，调用 patrol_inventory，仅传核实过的完整结构摘要。无仓库或无权限跳过，不要求用户维护。'}
 }
 export function capture(db,s,who,role,args){
   const info=captureInfo(db,s.scope,who,role,s.book)

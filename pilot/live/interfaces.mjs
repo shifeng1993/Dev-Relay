@@ -2,7 +2,7 @@
 // templates have no place in the project ledger.
 import { check, hash } from './common.mjs'
 
-function schema(fields) {
+export function schema(fields) {
   check(fields && typeof fields === 'object' && !Array.isArray(fields), 'invalid_interfaces')
   const keys = Object.keys(fields).sort()
   check(keys.length <= 64, 'invalid_interfaces')

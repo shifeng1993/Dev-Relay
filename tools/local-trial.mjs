@@ -8,7 +8,7 @@ import {tmpdir} from 'node:os'
 import {fileURLToPath} from 'node:url'
 import {setTimeout as delay} from 'node:timers/promises'
 import assert from 'node:assert/strict'
-export async function trial(run,{dualRole=false,requirement={},tempRoot=tmpdir()}={}){
+export async function trial(run,{dualRole=false,requirement={},ciHooks,tempRoot=tmpdir()}={}){
  const base=fileURLToPath(new URL('..',import.meta.url))
  const home=mkdtempSync(join(tempRoot,'patrol-agents-'))
  process.env.PATROL21_HOME=home
@@ -16,6 +16,10 @@ export async function trial(run,{dualRole=false,requirement={},tempRoot=tmpdir()
  const {accounts}=await import('../pilot/live/accounts.mjs')
  const {keyAction}=await import('../pilot/live/remote.mjs')
  const env={PATH:process.env.PATH,HOME:home,PATROL21_HOME:home,NODE_NO_WARNINGS:'1'}
+ if(ciHooks){
+   env.PATROL_CI_HOOKS=join(home,'ci.json')
+   writeFileSync(env.PATROL_CI_HOOKS,JSON.stringify(ciHooks))
+ }
  const cli=(...args)=>JSON.parse(execFileSync(process.execPath,[join(base,'run.mjs'),...args],{cwd:home,encoding:'utf8',env}))
  const probe=createServer()
  probe.listen(0,'127.0.0.1')

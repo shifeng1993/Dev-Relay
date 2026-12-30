@@ -1,6 +1,11 @@
 // Optional local MCP transport. Lives only as long as its host's stdio pipe.
 // No background scanner, network listener, stored token, chat transcript or Git commits. Code edits require explicit worktree opt-in.
-import {devTools,allowDev,denyDev,devEnabled,startDev,runDev} from './dev-work.mjs'
+import {recommendations} from './component-index.mjs'
+import {buildShowcase} from './showcase-build.mjs'
+import {scanGit} from './service-scan.mjs'
+import {discover} from './workspace.mjs'
+import {commands} from './workspace-runner.mjs'
+import {devTools,allowShowcase,previewGrant,allowDev,denyDev,devGrant,devEnabled,startDev,runDev} from './dev-work.mjs'
 import {codeTools,belongs,enabled,hasPlan,configure,inspectCode,prepareCode,recordCode,progress,applyStep} from './code-resume.mjs'
 import {execFileSync,spawn} from 'node:child_process'
 import {createHash,randomUUID,randomBytes} from 'node:crypto'
@@ -22,7 +27,7 @@ delete gitEnv.PATROL_MCP_KEY
 delete gitEnv.PATROL_MCP_URL
 function git(...args){
  try{return execFileSync('git',['-c','core.fsmonitor=false',...args],{
-  env:gitEnv,encoding:'utf8',timeout:6000,stdio:['ignore','pipe','pipe']}).trim()}
+  env:gitEnv,encoding:'utf8',maxBuffer:16*1024*1024,timeout:15000,stdio:['ignore','pipe','pipe']}).trim()}
  catch{fail('git_unavailable')}
 }
 function remote(){
@@ -129,7 +134,7 @@ async function inspect(id){
  return result(id,found.length>1?{step:'ambiguous'}:found[0]??{step:'idle'})
 }
 const jobOf=a=>({id:a.id,key:a.key,contextId:a.contextId})
-let active,activeStamp,activeRequirement
+let active,activeStamp,activeRequirement,activeFailure
 function assertActive(state){
  if(!active||!identical(state.plan.job,jobOf(active)))fail('code_claim')
 }
@@ -187,14 +192,14 @@ async function devAction(id,name,args){
  }
  if(!state){
   if(restricted||fix)fail('dev_scope')
-  state=startDev(base,git,jobOf(active),active.asRole,activeStamp,activeRequirement)
+  state=startDev(base,git,jobOf(active),active.asRole,activeStamp,activeRequirement,activeFailure)
   recordCode(base,state)
   try{await update('seal',g,state.draft)}
   catch(e){if(e.message==='code_authorization')configure(base,'forget-code');throw e}
  }
  assertActive(state)
  if(state.plan.stamp&&state.plan.stamp!==activeStamp)fail('stale_candidate')
- if(!state.plan.scope||state.plan.scope.stack&&state.plan.role!==active.asRole)fail('dev_scope')
+ if(!state.plan.scope||(state.plan.scope.stack||state.plan.scope.target)&&state.plan.role!==active.asRole)fail('dev_scope')
  const checked=async()=>{
   const current=await guard(false)
   if(current.state?.draft!==state.draft)fail('dev_stale')
@@ -211,6 +216,23 @@ async function devAction(id,name,args){
    return answer
   }))
 }
+function workspace(){
+ const report=discover(git)
+ const [type,id]=devGrant(location().base)
+ if(type==='workspace'&&report.targets.some(t=>t.id===id)){
+  report.selected=id
+  report.status='ready'
+ }
+ return {...report,targets:report.targets.map(t=>({...t,commands:commands(t)}))}
+}
+function localReuse(base,query,target){
+ try{
+  const [type,id]=previewGrant(base)
+  return recommendations(git,query,type==='workspace'?id:target)
+ }catch(e){return {status:'unavailable',reason:reason(e)}}
+}
+const previewTool={name:'patrol_showcase_build',description:'在已授权的前端目录用本机依赖生成独立 HTML 演示。只在 preview 后调用，返回本地路径，不发布、不自动验收。',
+ inputSchema:{type:'object',properties:{id:{type:'string'},contextId:{type:'string'},key:{type:'string'},stamp:{type:'string'}},required:['id','key','contextId','stamp'],additionalProperties:false}}
 async function handle(msg){
  if(msg.method==='tools/list'){
   const reply=await forward(msg)
@@ -218,6 +240,8 @@ async function handle(msg){
    try{
     const {base}=location()
     const dev=devEnabled(base)
+    if(!restricted&&previewGrant(base)[0]==='workspace'&&reply.result.tools.some(t=>t.name==='patrol_showcase'))reply.result.tools.push(previewTool)
+    if(!restricted)reply.result.tools.push({name:'patrol_workspace',description:'只读识别当前 Git 工程、子模块、构建与测试入口。无参数，不运行脚本。多目标先结合上下文定位，仍有歧义时询问一次。',inputSchema:{type:'object',properties:{},additionalProperties:false}})
     if(!dev&&enabled(base))reply.result.tools.push(...codeTools)
     if(dev&&(!restricted||hasPlan(base)&&inspectCode(base,git).plan.scope))reply.result.tools.push(...devTools)
    }catch{}
@@ -225,6 +249,7 @@ async function handle(msg){
   if(restricted&&reply.result?.tools)reply.result.tools=reply.result.tools.filter(t=>resumeTools.has(t.name))
   for(const t of reply.result?.tools??[]){
    delete t.inputSchema.properties.guard
+   if(t.name==='patrol_components')t.inputSchema.properties.target={type:'string',description:'仅多应用返回 needs_choice 时选择目标 id。'}
    if(t.name==='patrol_recover'){
     t.description='重新打开工作区优先调用，无参数。只读恢复本人中断的任务，工作区由本机检查。只在 resume / recover 时原样用 args 调用 patrol_build_take。'
     t.inputSchema={type:'object',properties:{},additionalProperties:false}
@@ -239,6 +264,35 @@ async function handle(msg){
   if(name==='patrol_build_take'&&!identical(offered?.args,a))fail('resume_only')
   if(name==='patrol_watch'&&(!offered||offered.step!=='asking'||offered.contextId!==a.contextId))fail('resume_only')
  }
+ const build=name===previewTool.name
+ if(build||name==='patrol_components'||name==='patrol_showcase'&&a.action==='preview'){
+  if(build&&(Object.keys(a).length!==4||previewTool.inputSchema.required.some(k=>typeof a[k]!=='string'||!a[k])))fail('code_arguments')
+  const {base}=location()
+  const g=build?(await guard(false)).g:snapshot(true)
+  const identity=join(base,'identity')
+  const workspaceId=existsSync(identity)?digest(readFileSync(identity)):undefined
+  const match=data(await call(msg.id,'resolve',{repository:g.repository,branch:g.branch,workspaceId}))
+  if(!match?.contextId||match.contextId!==a.contextId)fail('workspace_mismatch')
+  const {id,key,contextId}=a
+  const {target,...remoteArgs}=a
+  const reply=build?await call(msg.id,'showcase',{id,key,contextId,asRole:'front',action:'preview'}):await forward({...msg,params:{name,arguments:remoteArgs}})
+  const demo=data(reply)
+  if(!demo)return reply
+  if(build){
+   if(demo.stamp!==a.stamp)fail('stale_showcase')
+   if(!g.clean)fail('dirty_workspace')
+   return result(msg.id,await buildShowcase(bound.base,git,demo))
+  }
+  if(snapshot(true).head!==g.head||location().base!==base||remote()!==g.repository||git('branch','--show-current')!==g.branch)fail('workspace_changed')
+  const reuse=localReuse(base,demo.query??demo.componentGuide?.query??demo.title,target)
+  const next=demo.mode==='mock'&&reuse.status==='ready'&&previewGrant(base)[0]==='workspace'?
+   {tool:previewTool.name,args:{id,key,contextId,stamp:demo.stamp}}:undefined
+  return result(msg.id,{reuse,...demo,next})
+ }
+ if(name==='patrol_workspace'){
+  if(Object.keys(a).length)fail('code_arguments')
+  return result(msg.id,workspace())
+ }
  if(name==='patrol_recover')return inspect(msg.id)
  if(devTools.some(t=>t.name===name))return devAction(msg.id,name,a)
  if(codeTools.some(t=>t.name===name))return codeAction(msg.id,name,a)
@@ -247,7 +301,30 @@ async function handle(msg){
   if(a.repository!==g.repository||a.branch!==g.branch)fail('workspace_mismatch')
   a.workspaceId=g.workspace
  }
- if(!['patrol_build_take','patrol_build_update','patrol_peer_ask','patrol_peer_reply'].includes(name))return forward(msg)
+ if(['patrol_capture','patrol_sync'].includes(name)){
+  const response=await forward(msg)
+  const synced=data(response)
+  if(!synced||synced.step==='reconcile')return response
+  // Only extend an authorized capture of a clean, already pushed checkout.
+  // A failed inventory must not make an accepted Git sync look retryable.
+  let inventory={step:'skipped',reason:'workspace_mismatch'}
+  try{
+   const verified=()=>{
+    const g=snapshot()
+    return g.repository===a.repository&&g.branch===a.branch&&g.head===a.commit&&
+      git('rev-parse','--verify','refs/remotes/origin/'+g.branch)===g.head
+   }
+   if(verified()){
+    const metadata=JSON.stringify(scanGit(git))
+    if(verified()){
+     const {contextId,asRole,repository,branch,commit}=a
+     inventory=data(await call(msg.id,'inventory',{contextId,asRole,repository,branch,commit,metadata}))??{step:'skipped',reason:'index_rejected'}
+    }
+   }
+  }catch(e){inventory={step:'skipped',reason:reason(e)}}
+  return result(msg.id,{...synced,inventory})
+ }
+ if(!['patrol_build_take','patrol_build_update','patrol_tech_save','patrol_peer_ask','patrol_peer_reply'].includes(name))return forward(msg)
  const update=name==='patrol_build_update'
  if(update&&['unit','seal','sync'].includes(a.action))fail('adapter_only')
  const {g,marker,state}=await guard(update&&['release','discard'].includes(a.action),update&&a.action==='commit')
@@ -270,14 +347,25 @@ async function handle(msg){
   mark(marker,g)
   activeStamp=outcome.syncStamp
   activeRequirement=outcome.requirement
+  const failure=outcome.lastFailure
+  activeFailure=failure?.attempt===outcome.attempt&&failure?.decision==='repair'&&
+    failure.browser?.failures?.length&&failure.commit===g.head?failure:undefined
   active=['front','back'].includes(outcome.kind)?{...jobOf(a),asRole:outcome.kind,ticket:outcome.ticket}:undefined
+  if(outcome.kind==='front'&&!restricted)outcome.reuse=localReuse(bound.base,[activeRequirement?.title,activeRequirement?.goal].join(' '))
   if(state)return result(msg.id,{...outcome,code:progress(state)})
   if(outcome.kind==='contract'&&devEnabled(bound.base)&&!restricted)return result(msg.id,{...outcome,
-   codeGuide:'用需求和本仓库实际路由核对所有受影响接口，含列表和按筛选导出。用 patrol_build_update action=contract 回填 interfaces，逐一列出 method、path、request 变更字段类型，可选字段加 ?。收到 reported 后用 patrol_next 继续领取本仓库实现。'})
+   codeGuide:'用需求和本仓库实际路由核对所有受影响接口。先按 technical.guide 用 patrol_tech_save 更新方案和接口，再用 patrol_build_update action=contract 发布，逐一列出 method、path、request 变更字段类型，可选字段加 ?。收到 reported 后用 patrol_next 继续领取本仓库实现。'})
+  if(active&&!restricted){
+   try{
+    const info=workspace()
+    if(info.targets.length)outcome.workspace={status:info.status,target:info.targets.find(t=>t.id===info.selected),count:info.targets.length}
+   }catch{outcome.workspace={status:'unavailable'}}
+  }
   if(active&&devEnabled(bound.base)&&!restricted)return result(msg.id,{...outcome,
-   codeGuide:activeStamp?'已授权的告警工程有跨端契约。直接 patrol_dev_test。waiting 时再次调用等待，failed 时按本角色可改文件自主修复，用 patrol_dev_fix 自动复测。blocked 时保留现场。接口信息和候选版本由工具同步，无需手工转发或上传源码。':'已授权的开发任务直接用 patrol_dev_test 测试，根据需求和失败自主分析，调用 patrol_dev_fix 修复并自动复测。无需预列改动。只读任务不要启用。'})
+   codeGuide:activeFailure?'按 lastFailure.browser.failures 核实字段与调用路径。先 patrol_dev_test。browser_repair 表示本地用例未覆盖浏览器故障，复现后只修本仓源码，patrol_dev_fix 自动复测。提交仍遵循原授权，需新构建全量联调。':activeStamp&&devGrant(bound.base)[0]==='stack'?'已授权的告警工程有跨端契约。直接 patrol_dev_test。waiting 时再次调用等待，failed 时按本角色可改文件自主修复，用 patrol_dev_fix 自动复测。blocked 时保留现场。接口信息和候选版本由工具同步，无需手工转发或上传源码。':'已授权的开发任务直接用 patrol_dev_test 测试，根据需求和失败自主分析，调用 patrol_dev_fix 修复并自动复测。无需预列改动。只读任务不要启用。'})
   if(active&&enabled(bound.base)&&!restricted)return result(msg.id,{...outcome,
    codeGuide:'仅当本人已授权开发时，在首次编辑前用 patrol_code_plan 登记精确替换，再按 next 调用 patrol_code_step，才能在中断时自动接续。查证任务保持只读。'})
+  if(outcome.reuse)return result(msg.id,outcome)
  }
  if(outcome&&update&&['released','reported','unchanged'].includes(outcome.step)){
   if(active?.key===a.key)active=undefined
@@ -297,7 +385,7 @@ async function stdio(){
   if(msg.id===undefined)continue
   const send=r=>process.stdout.write(JSON.stringify(r)+'\n')
   const respond=()=>handle(msg).then(send,e=>send(result(msg.id,reason(e),true)))
-  if(/^patrol_(build_take|build_update|peer_ask|peer_cancel|recover|code_plan|code_step|code_continue|dev_test|dev_fix)$/.test(msg.params?.name))mutations=mutations.then(respond)
+  if(/^patrol_(showcase_build|build_take|build_update|tech_save|peer_ask|peer_cancel|recover|code_plan|code_step|code_continue|dev_test|dev_fix)$/.test(msg.params?.name))mutations=mutations.then(respond)
   else void respond()
  }
 }
@@ -331,9 +419,30 @@ if(process.argv[1]&&existsSync(process.argv[1])&&realpathSync(process.argv[1])==
  if(mode==='allow-dev'||mode==='allow-integration'){
   snapshot(false)
   if(hasPlan(location().base))fail('code_in_progress')
-  allowDev(location().base,git,mode==='allow-integration')
-  console.log('已启用本工作区当前版本的自主修复')
- }else if(['allow-code','deny-code','forget-code'].includes(mode)){
+  try{
+   const t=allowDev(location().base,git,mode==='allow-integration',process.argv[3])
+   console.log('已启用本工作区当前版本的自主修复',t?t.kind+' '+t.dir+' '+t.id:'')
+  }catch(e){
+   if(!['needs_choice','unknown_target','interactive_build'].includes(e.message))throw e
+   console.error(JSON.stringify({...workspace(),status:e.message,next:e.message==='interactive_build'?'请选择非交互构建脚本或复用现有流水线':'allow-dev <id>'},null,2))
+   process.exitCode=2
+  }
+ }else if(mode==='allow-showcase'){
+  snapshot(false)
+  const {base}=location()
+  if(hasPlan(base)||devEnabled(base)||enabled(base))fail('existing_code_grant')
+  try{
+   const t=allowShowcase(base,git,process.argv[3])
+   console.log('已授权本机演示构建',t.kind,t.dir,t.id)
+  }catch(e){
+   if(!['needs_choice','unknown_target','wrong_target_role'].includes(e.message))throw e
+   console.error(JSON.stringify({...workspace(),status:e.message,next:'allow-showcase <id>'},null,2))
+   process.exitCode=2
+  }
+ }else if(mode==='components')console.log(JSON.stringify(recommendations(git,process.argv[3]??'',process.argv[4]),null,2))
+ else if(mode==='inventory')console.log(JSON.stringify(scanGit(git),null,2))
+ else if(mode==='workspace')console.log(JSON.stringify(workspace(),null,2))
+ else if(['allow-code','deny-code','forget-code'].includes(mode)){
   const {base}=location()
   if(mode==='allow-code'){
    snapshot(true)
@@ -348,7 +457,7 @@ if(process.argv[1]&&existsSync(process.argv[1])&&realpathSync(process.argv[1])==
  else if(mode==='enable'||mode==='disable'){
   try{enroll(mode==='enable');console.log(mode==='enable'?'已启用 Codex 工作区保护':'已恢复远程 MCP')}
   catch{console.error('无法切换。请检查配置、写入权限和 Node 路径，定制配置请自行核对。');process.exitCode=1}
- }else console.error('使用 stdio / status / enable / disable / open codex / open claude')
+ }else console.error('使用 workspace / allow-dev [id] / deny-code / stdio / status / enable / disable / open codex / open claude')
 }
 
 // Only the exact stanza exported by the Hub is eligible for automatic migration.
@@ -364,11 +473,12 @@ function enroll(enable){
  const local=join(homedir(),'.patrol-agent','patrol-agent.mjs')
  const http=(url,key)=>'url = "'+url+'"\nhttp_headers = { Authorization = "Bearer '+key+'" }'
  const legacy=(url,key)=>'command = '+JSON.stringify(process.execPath)+'\nargs = ["--use-system-ca", '+JSON.stringify(local)+', "stdio"]\nenv_vars = ["PATROL_RECOVER_ONLY"]\nenv = { PATROL_MCP_URL = "'+url+'", PATROL_MCP_KEY = "'+key+'" }'
- const stdio=(url,key)=>legacy(url,key).replace('env_vars = ["PATROL_RECOVER_ONLY"]',
+ const previous=(url,key)=>legacy(url,key).replace('env_vars = ["PATROL_RECOVER_ONLY"]',
   'tool_timeout_sec = 300\nenv_vars = ["PATROL_RECOVER_ONLY", "MYSQLD", "CHROME_PATH"]')
+ const stdio=(url,key)=>previous(url,key).replace('"CHROME_PATH"]','"CHROME_PATH", "JAVA_HOME", "GOPATH", "GOMODCACHE"]')
  const url=normalized.match(/(?:url|PATROL_MCP_URL) = "(https?:\/\/[a-z0-9.\-:\[\]]+\/mcp)"/i)?.[1]
  const key=normalized.match(/(?:Authorization = "Bearer |PATROL_MCP_KEY = ")([A-Za-z0-9_.~-]+)"/)?.[1]
- if(!url||!key||![http(url,key),legacy(url,key),stdio(url,key)].includes(normalized))fail('custom_config')
+ if(!url||!key||![http(url,key),legacy(url,key),previous(url,key),stdio(url,key)].includes(normalized))fail('custom_config')
  const atomic=(path,data,check)=>{
   const tmp=path+'.'+instance
   writeFileSync(tmp,data,{flag:'wx',mode:0o600})
@@ -379,7 +489,7 @@ function enroll(enable){
  }
  if(enable){
   mkdirSync(join(homedir(),'.patrol-agent'),{recursive:true,mode:0o700})
-  for(const file of ['rule-bundle.mjs','sync-client.mjs','stack-runner.mjs','dev-work.mjs','dev-runner.mjs','dev-test.mjs','code-resume.mjs'])
+  for(const file of ['component-index.mjs','showcase-view.mjs','showcase-build.mjs','service-scan.mjs','workspace.mjs','workspace-runner.mjs','local-process.mjs','rule-bundle.mjs','sync-client.mjs','stack-runner.mjs','dev-work.mjs','dev-runner.mjs','dev-test.mjs','code-resume.mjs'])
    atomic(join(homedir(),'.patrol-agent',file),readFileSync(new URL('./'+file,import.meta.url)))
   atomic(local,readFileSync(fileURLToPath(import.meta.url)))
  }

@@ -38,6 +38,7 @@ ip-https/Patrol-Root.cer
 # Local credentials, data and Git backups
 login.json
 credentials.json
+ci-hooks.json
 *.p12
 *.pfx
 *.jks

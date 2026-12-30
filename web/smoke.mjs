@@ -643,7 +643,7 @@ try {
   console.log('PASS · 标题与需求描述右 Alt 听写，替换选区与 Esc 取消保留原文')
   await dismiss()
   await click('项目知识库')
-  const knowledgeUpload = p.locator('.kb-main input[type=file]').first()
+  const knowledgeUpload = p.locator('.kb-actions input[type=file]').first()
   const mdText = '# 分页说明\n\n普通列表每页显示二十条。\n'.repeat(1700)
   const md = {
     name: '分页说明.md',

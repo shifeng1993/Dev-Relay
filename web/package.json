@@ -1,6 +1,6 @@
 {
   "name": "patrol-web",
-  "version": "5.6.0-rc.1",
+  "version": "5.13.0-rc.1",
   "private": true,
   "type": "module",
   "scripts": {

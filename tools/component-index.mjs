@@ -1,0 +1,190 @@
+// Local, static evidence only. Never import or execute application code during search.
+import {posix} from 'node:path'
+import {workspaceInputs,discover} from './workspace.mjs'
+
+const groups=[
+ ['查询','筛选','搜索','检索','过滤','search','filter','query'],
+ ['列表','明细','表格','分页','table','list','grid','pagination'],
+ ['日期','起止','时间','时段','date','time','range','picker'],
+ ['导出','下载','export','download'],['上传','导入','upload','import'],
+ ['表单','编辑','新增','form','edit','create'],['树','组织','部门','tree','org','department'],
+ ['按钮','button','btn'],['图表','趋势','统计','chart','trend'],['详情','detail'],
+ ['选择','下拉','多选','select','picker'],['弹窗','弹框','对话框','modal','dialog','drawer'],
+ ['状态','标签','status','badge','tag'],['告警','报警','alarm','alert'],['巡检','inspect','patrol'],
+ ['工单','workflow','ticket'],['监控','monitor'],['资产','asset'],['权限','permission','auth']
+]
+const words=s=>s.replace(/([A-Z]+)([A-Z][a-z])/g,'$1 $2').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase().match(/[a-z][a-z\d]+|[\u3400-\u9fff]+/g)??[]
+function tokens(value){
+ const out=new Set()
+ for(const word of words(value)){
+  if(/^[a-z]/.test(word)){if(!/^(src|index|components?|views?|pages?|tsx|vue|react|jsx|default|return|class|render|data|props|import|from|const|function|true|false)$/.test(word))out.add(word)}
+  else for(let i=0;i<word.length-1;i++)out.add(word.slice(i,i+2))
+ }
+ return out
+}
+const distinct=(items,n=12)=>[...new Set(items)].slice(0,n)
+const uiPackage=/^(?:antd|element-plus|element-ui|@ant-design|ant-design-vue|@mui|@arco-design|naive-ui|vuetify|@headlessui|@radix-ui)(?:\/|$)/
+const attrs=raw=>{
+ const props=[],events=[]
+ raw=raw.replace(/=\s*(?:"[^"]*"|'[^']*'|\{(?:[^{}]|\{[^{}]*\})*\})/g,' ').replace(/\/$/,'')
+ for(const m of raw.matchAll(/(?:^|\s)((?:v-on:|v-bind:|v-model:|[:@])?[\w.-]+)(?=\s*=|\s|$)/g)){
+  const key=m[1].replace(/^:|^v-bind:/,'')
+  if(/^@|^on[A-Z]|^v-on:/.test(key))events.push(key)
+  else if(/^v-model/.test(key)){
+   const prop=key.split(':')[1]||'modelValue'
+   props.push(prop);events.push('update:'+prop)
+  }
+  else if(!['key','ref','class','className','style'].includes(key)&&!key.startsWith('v-'))props.push(key)
+ }
+ return {props:distinct(props),events:distinct(events)}
+}
+function refs(text){
+ const map=new Map()
+ for(const m of text.matchAll(/\bimport\s+(?!type\b)([^;'"()]{1,800}?)\s+from\s*['"]([@~\w./-]{1,200})['"]/g)){
+  const src=m[2], head=m[1].trim().match(/^([A-Z][\w$]*)\b/)
+  if(head)map.set(head[1],{src,exported:'default'})
+  for(const entry of m[1].match(/\{([^}]*)\}/)?.[1].split(',')??[]){
+   const [exported,alias]=entry.trim().split(/\s+as\s+/)
+   if(/^[A-Z][\w$]*$/.test(alias||exported))map.set(alias||exported,{src,exported})
+  }
+ }
+ return map
+}
+const pascal=s=>s.split('-').map(p=>p.charAt(0).toUpperCase()+p.slice(1)).join('')
+function componentName(file){
+ const base=posix.basename(file).split('.')[0]
+ return pascal(base==='index'?posix.basename(posix.dirname(file)):base)
+}
+function resolveFile(files,dir,file,src,vue){
+ const base=src.startsWith('.')?posix.join(posix.dirname(file),src):src.startsWith('@/')?posix.join(dir,'src',src.slice(2)):null
+ if(!base||base.startsWith('../'))return
+ for(const ext of ['','.vue','.tsx','.jsx','.ts','.js','/index.vue','/index.tsx','/index.jsx','/index.ts','/index.js']){
+  if((vue||!(base+ext).endsWith('.vue'))&&Object.hasOwn(files,base+ext))return base+ext
+ }
+}
+function sourceFile(file,t){
+ return (t.dir==='.'||file.startsWith(t.dir+'/'))&&!t.exclude?.some(d=>file.startsWith(d+'/'))&&
+  !/(^|\/)(tests?|__tests__|fixtures?|stories|mocks?|vendor|generated|e2e|scripts?)\/|\.(spec|test|stories)\./i.test(file)&&
+  (/\.(?:[jt]sx?|less|css|scss)$/.test(file)||t.kind==='vue3'&&file.endsWith('.vue'))
+}
+export function componentIndex(files,t,query=''){
+ const vue=t.kind==='vue3'
+ const catalog=new Map(),wrappers=new Map(),pages=[],styles=new Set(),libraries=new Set()
+ const colors=new Set(),radii=new Set()
+ const needs=tokens(query.slice(0,1200))
+ const relevant=groups.filter(g=>g.some(term=>needs.has(term)||/[\u3400-\u9fff]/.test(term)&&query.includes(term)))
+ const match=text=>{
+  const tags=tokens(text),hits=[]
+  let score=0
+  for(const w of tags)if(needs.has(w)){hits.push(w);score+=4}
+  for(const g of relevant)if(g.some(k=>tags.has(k))){score+=3;hits.push(g[0])}
+  return {score,hits:distinct(hits,6)}
+ }
+ const entry=(name,source,exported,path)=>{
+  const key=path&&exported==='default'?path:[path||source,exported,name].join('#')
+  if(!catalog.has(key))catalog.set(key,{name,source,exported,path,uses:[],declared:[]})
+  return catalog.get(key)
+ }
+ for(const [file,bytes] of Object.entries(files)){
+  if(!sourceFile(file,t)||bytes.length>1024*1024)continue
+  if(/\.(less|css|scss)$/.test(file)){
+   for(const m of bytes.toString().matchAll(/(--[\w-]*(?:color|radius|space|font|primary)[\w-]*)\s*:\s*([^;{}\n]+)/gi)){
+    if(styles.size<20)styles.add(m[1])
+    const value=m[2].trim()
+    if(/-(?:color-primary|primary-color|primary)$/i.test(m[1])&&/^#[\da-f]{6}$/i.test(value))colors.add(value)
+    if(/-radius(?:-base)?$/i.test(m[1])&&/^\d{1,2}px$/.test(value)&&parseInt(value)<=32)radii.add(parseInt(value))
+   }
+   continue
+  }
+  if(!(/\.[jt]sx?$/.test(file)||vue&&file.endsWith('.vue')))continue
+  const text=bytes.toString().replace(/<!--[\s\S]*?-->|\/\*[\s\S]*?\*\//g,s=>s.replace(/[^\n]/g,' ')).replace(/^[ \t]*\/\/.*$/gm,'')
+  if(!/[<][a-zA-Z]/.test(text))continue
+  if(vue&&/\.[jt]sx$/.test(file)&&!/(?:from\s+['"]vue['"]|jsxImportSource\s+vue)/.test(text))continue
+  if(vue&&/from\s+['"]react['"]/.test(text)||!vue&&/from\s+['"]vue['"]/.test(text))continue
+  const imports=refs(text)
+  const component=/(^|\/)(components?|widgets|ui|shared|controls|packages)\//i.test(file)
+  if(component&&/\.(?:vue|jsx?|tsx)$/.test(file)){
+   const name=componentName(file)
+   if(/^[A-Z]\w+$/.test(name)){
+    const item=entry(name,file,'default',file)
+    const decl=text.match(/(?:defineProps\s*<|(?:type|interface)\s+\w*Props\s*=?\s*)\s*\{([^}]{1,1600})\}/)?.[1]??''
+    item.name=name
+    item.declared=distinct([...decl.matchAll(/(\w+)\??\s*:/g)].map(m=>m[1]))
+    const slot=vue?/<slot(?:\s|\/|>)/.test(text):/\bchildren\b/.test(text)&&/\bexport\s+default\b/.test(text)
+    if(slot&&!/\b(?:fetch|axios|request|useStore|useRouter|useRoute|useContext|useSelector|useDispatch|inject)\b/.test(text)&&!/required\s*:\s*true/.test(text)&&!decl.match(/(?:^|[;,\n])\s*(?!children\b)\w+\s*:/)&&
+      /^(?:[\p{L}\p{N}_. -]+\/)*[\p{L}\p{N}_. -]+$/u.test(file))
+     item.slot=/Button$/.test(name)?'button':/Tag$/.test(name)?'tag':undefined
+   }
+  }
+  const page={file,usage:[],...match(file+' '+text.slice(0,32000).replace(/<script[^>]*>[\s\S]*?<\/script>/gi,'').replace(/\bimport[^;'\n]*['"][^'"]*['"]/g,''))}
+  if(component)wrappers.set(file,page)
+  else if(page.score&&(/\.(?:vue|[jt]sx)$/.test(file)||/<[A-Z]/.test(text)))pages.push(page)
+  let last=0,line=1
+  for(const m of text.matchAll(/<([A-Z][\w.]*|[a-z]\w*-[\w-]+)\b((?:[^>"'=]|=>|=(?!>)|"[^"]{0,300}"|'[^']{0,300}'){0,1200})>/g)){
+   if(m[1].includes('-')&&(!vue||/^router-|^transition-|^keep-alive/.test(m[1])))continue
+   const name=m[1].includes('-')?pascal(m[1]):m[1]
+   const ref=imports.get(name.split('.')[0])
+   if(!ref&&(!vue||/^(?:T|K|V|Record|Promise|Partial|Map|Array|Set|Teleport|KeepAlive|Transition|Suspense)$/.test(name)))continue
+   if(!vue&&ref?.src.endsWith('.vue'))continue
+   const path=ref&&resolveFile(files,t.dir,file,ref.src,vue)
+   const item=entry(name,ref?.src??'global',ref?.exported??name,path)
+   if(ref&&uiPackage.test(ref.src))libraries.add(ref.src.split('/').slice(0,ref.src.startsWith('@')?2:1).join('/'))
+   line+=text.slice(last,m.index).split('\n').length-1;last=m.index
+   if(item.uses.length<500)item.uses.push({file,line,tag:m[1],source:ref?.src??'global',...attrs(m[2]),score:page.score,component})
+   page.usage.push(name)
+  }
+ }
+ // Resolve auto-registered tags only when a matching component definition is unique.
+ const definitions=new Map()
+ for(const c of catalog.values())if(c.path&&c.exported==='default'){
+  definitions.set(c.name,definitions.has(c.name)?null:c)
+ }
+ for(const [key,c] of catalog)if(c.source==='global'&&definitions.get(c.name)){
+  const def=definitions.get(c.name)
+  def.uses.push(...c.uses)
+  def.inferred=true
+  catalog.delete(key)
+ }
+ const candidates=[],slots=[],builtins={}
+ for(const c of catalog.values()){
+  // Restrict automatic imports to known export names with observed use.
+  const byLib=vue?{'ant-design-vue':['Button','Tag','Input'],'element-plus':['ElButton','ElTag','ElInput']}:{antd:['Button','Tag','Input']}
+  if(Object.hasOwn(byLib,c.source)&&byLib[c.source].includes(c.exported)){
+   const slot=c.exported.replace(/^El/,'').toLowerCase()
+   builtins[slot]={library:c.source,exported:c.exported}
+  }
+  const examples=c.uses.sort((a,b)=>b.score-a.score||Number(a.component)-Number(b.component))
+  const props=distinct([...c.declared,...examples.flatMap(e=>e.props)])
+  const events=distinct(examples.flatMap(e=>e.events))
+  const wrapper=wrappers.get(c.path)
+  const wraps=distinct(wrapper?.usage??[],8)
+  const direct=match([c.name,c.exported,c.path,...props,...events].join(' '))
+  const nested=match(wraps.join(' '))
+  const evidence=examples.filter(e=>!e.component)
+  const context=evidence[0]?.score??0
+  const uses=new Set(examples.map(e=>e.file)).size
+  const score=direct.score*3+Math.min(20,examples[0]?.score||0)+Math.min(4,uses)+(c.path?4:0)-(uiPackage.test(c.source)?3:0)
+  if(c.slot&&c.path&&uses)slots.push({slot:c.slot,path:c.path,score:score+context})
+  if(needs.size&&!direct.score&&!nested.score&&!context&&!wrapper?.score)continue
+  candidates.push({name:c.name,path:c.path,source:c.source,exported:c.exported,slot:c.slot,props,events,uses,wraps,inferred:c.inferred,
+   matched:distinct([...direct.hits,...nested.hits,...(wrapper?.hits??[])]),
+   score:score+Math.min(14,nested.score*2)+Math.min(8,wrapper?.score??0)+(evidence.length?4:0),
+   examples:examples.slice(0,3).map(({file,line,tag,source,props,events})=>({file,line,tag,source,props,events}))})
+ }
+ candidates.sort((a,b)=>b.score-a.score||b.uses-a.uses||a.name.localeCompare(b.name))
+ const reusable={}
+ for(const c of slots.sort((a,b)=>b.score-a.score))if(!reusable[c.slot])reusable[c.slot]=c.path
+ for(const [slot,ref] of Object.entries(builtins))reusable[slot]??=ref
+ const theme={primary:colors.size===1?[...colors][0]:undefined,radius:radii.size===1?[...radii][0]:undefined}
+ return {framework:t.kind,dir:t.dir,theme,libraries:[...libraries],themeTokens:[...styles],reusable,
+  components:candidates.slice(0,16),pages:pages.sort((a,b)=>b.score-a.score).slice(0,6).map(p=>({file:p.file,matched:p.hits,components:distinct(p.usage)}))}
+}
+export function recommendations(git,query,id){
+ const report=discover(git)
+ const all=report.targets.filter(t=>t.role==='front')
+ const selected=all.find(t=>t.id===(id||report.selected))
+ const targets=selected?[selected]:all.filter((t,i)=>all.findIndex(a=>a.kind===t.kind&&a.dir===t.dir)===i)
+ if(id&&!selected)throw Error('unknown_target')
+ if(targets.length!==1)return {status:targets.length?'needs_choice':'unrecognized',targets:targets.map(({id,dir,kind})=>({id,dir,kind}))}
+ return {status:'ready',...componentIndex(workspaceInputs(git,true,f=>sourceFile(f,targets[0])).snapshot,targets[0],query)}
+}

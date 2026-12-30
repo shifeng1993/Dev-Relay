@@ -1,3 +1,6 @@
+import {ciHooks,ciVersions} from './ci.mjs'
+import {componentDocs} from './technical.mjs'
+import {components,overview,recordInventory} from './baseline.mjs'
 import {focused} from './guide.mjs'
 import {delivery,work} from './delivery.mjs'
 import {deployment,ingress} from './ingress.mjs'
@@ -308,7 +311,7 @@ function dispatch(config,path,token,header,body,route,shutdown,remoteCall=false)
   if(path==='/v1/stage'){
     check(token===config.admin&&['health','down'].includes(body.op),'unauthorized')
     if(body.op==='down')shutdown()
-    return {version:'5.6.0-rc.1',url:config.publicUrl||config.url,status:body.op==='down'?'stopping':'Hub READY',auth:config.directory?'ldap':'employee-session'}
+    return {version:'5.13.0-rc.1',url:config.publicUrl||config.url,status:body.op==='down'?'stopping':'Hub READY',auth:config.directory?'ldap':'employee-session'}
   }
   if(path==='/v1/pair')return accounts(root,db=>session(db,token,body))
   check(['/v1/requirement','/v1/visual'].includes(path)&&['cli','mcp'].includes(route),'unauthorized')
@@ -328,10 +331,10 @@ function dispatch(config,path,token,header,body,route,shutdown,remoteCall=false)
     if(p.op==='access'&&Object.keys(p).length===1)return transact(space(scope),scope,(_,s)=>({
       employeeNo,book:!!s.book,roles:roles.filter(r=>s.book?r!=='qa':!['ui','devtest'].includes(r))
     }))
-    check((Object.keys(p).length===2||remoteCall&&p.ranked&&p.args?.[0]==='lookup')&&roles.includes(p.role)&&Array.isArray(p.args),'unauthorized')
+    check((Object.keys(p).length===2||remoteCall&&p.ranked&&['lookup','components'].includes(p.args?.[0]))&&roles.includes(p.role)&&Array.isArray(p.args),'unauthorized')
     return transact(space(scope),scope,(db,s)=>{
       check(s.book?p.role!=='qa':!['ui','devtest'].includes(p.role),'wrong_role')
-      if(p.role==='pm')check(s.book&&['next','document','lookup','preview','example','library','tasks','watch','delivery','design','capture','sync','retire'].includes(p.args[0]),'wrong_role')
+      if(p.role==='pm')check(s.book&&['next','document','lookup','preview','example','library','tasks','watch','delivery','design','capture','sync','retire','baseline','inventory','technical'].includes(p.args[0]),'wrong_role')
       if(remoteCall&&s.book)
         touch(scope,employeeNo,p.role)
       const handler=s.book?shared(s,team(auth,scope.projectNo).roles,p.role,employeeNo,route,db):desk(db,s,p.role,route,employeeNo)
@@ -346,24 +349,32 @@ function dispatch(config,path,token,header,body,route,shutdown,remoteCall=false)
         row.requirementText=original.replace(/\r\n?/g,'\n')
         return {...scope,role:p.role,employeeNo,...result,stamp:hash(row).slice(0,20)}
       }
+      if(remoteCall&&s.book&&p.args[0]==='components')return componentDocs(s.book,p.args[1],p.ranked)
+      if(remoteCall&&s.book&&p.args[0]==='baseline')
+        return {products:ciVersions(s,overview(s,components(auth,s)))}
+      if(remoteCall&&s.book&&p.args[0]==='inventory')
+        return recordInventory(s,session.source,captureInfo(auth,scope,employeeNo,p.role,s.book),p.args)
       if(remoteCall&&s.book&&p.args[0]==='delivery')
         return delivery(auth,s,team(auth,scope.projectNo).roles,employeeNo,undefined,session.source)
-      if(remoteCall&&s.book&&['plan','schedule','design_review','recover','build_take','build_update','build_test','peer_ask','peer_reply','peer_cancel'].includes(p.args[0]))
+      if(remoteCall&&s.book&&['browser','integration','showcase','technical','tech_save','plan','schedule','design_review','recover','build_take','build_update','build_test','peer_ask','peer_reply','peer_cancel'].includes(p.args[0]))
         return work(auth,s,team(auth,scope.projectNo).roles,employeeNo,p.role,remoteCall,hash(token),p.args,handler)
       if(remoteCall&&s.book&&['take','renew','finish','tasks','watch','release','seen','assign'].includes(p.args[0])){
         const members=team(auth,scope.projectNo).roles
         const updates=['tasks','watch'].includes(p.args[0])&&s.delivery?
           delivery(auth,s,members,employeeNo,undefined,session.source).plans.filter(t=>t.jobs).flatMap(t=>{
             const owner=p.role==='product'&&t.owner===employeeNo||p.role==='pm'
-            const test=p.role==='devtest'&&t.status==='selftest'
+            const test=p.role==='devtest'&&['selftest','waiting_deployment','deployment_failed'].includes(t.status)
             const jobs=t.jobs.filter(j=>owner||test||j.mine).map(j=>{
               const {key,route,kind,status,attempt,lastFailure}=j
               const retry=status==='ready'&&lastFailure?.attempt===attempt
-              return {key,route,kind,status,attempt,inbox:j.inbox,peer:j.peer,resume:j.resume,...(retry?{repair:{build:lastFailure.build,
+              return {key,route,kind,status,attempt,integration:status==='reported'?undefined:j.integration,inbox:j.inbox,peer:j.peer,resume:j.resume,...(retry?{repair:{build:lastFailure.build,
                 cases:lastFailure.checks?.map(c=>c.caseId)??[]}}:{})}
             })
             const hold=t.test?.result==='blocked'?t.test.reason??'blocked':undefined
-            return jobs.length?[{id:t.id,plan:t.plan,jobs,...(owner||test?{status:t.status,build:t.build,designStamp:t.designStamp,hold}:{})}]:[]
+            const start=test&&t.deployment?.ready&&!hold?
+              {tool:t.jobs.some(j=>j.kind==='front')?'patrol_browser':'patrol_delivery',args:t.jobs.some(j=>j.kind==='front')?{id:t.id}:{},stamp:t.deployment.stamp,environment:t.deployment.environment}:
+              p.role==='front'&&t.status!=='tested'&&!hold?t.jobs.find(j=>j.mine&&j.start)?.start:undefined
+            return jobs.length?[{id:t.id,plan:t.plan,jobs,start,...(owner||test?{status:t.status,build:t.build,designStamp:t.designStamp,hold}:{})}]:[]
           }):[]
         const result=operate(db,s,members,employeeNo,p.role,hash([hash(token),remoteCall]),p.args,updates)
         if(result.task)yieldToHost(result.task.key)
@@ -444,7 +455,7 @@ function dispatch(config,path,token,header,body,route,shutdown,remoteCall=false)
       }
       const result=handler.act(remoteCall&&p.args[0]==='next'?['next']:p.args)
       if(remoteCall&&s.book&&p.args[0]==='lookup'&&p.ranked)mergeHits(s.book,result,p.ranked)
-      if(remoteCall&&s.book&&p.args[0]==='next')result.capture=captureInfo(auth,scope,employeeNo,p.role,s.book)
+      if(remoteCall&&s.book&&p.args[0]==='next')result.capture=captureInfo(auth,scope,employeeNo,p.role,s.book,s.inventory??{})
       if(s.book&&p.args[0]==='assist'){
         contextualize(result)
         if(result.tasks?.length){
@@ -459,7 +470,7 @@ function dispatch(config,path,token,header,body,route,shutdown,remoteCall=false)
           const teamRoles=team(auth,scope.projectNo).roles
           result.tasks=tasks(s,teamRoles,employeeNo)
           const plans=delivery(auth,s,teamRoles,employeeNo,undefined,session.source).plans
-          if(plans.length)result.development={plans:plans.filter(t=>t.owner===employeeNo||t.jobs?.some(j=>j.mine)||roles.includes('devtest')).slice(0,20),next:'用 patrol_delivery 获取仓库及完整依赖。只有已获开发授权才领取，接口约定与提交证据分开。'}
+          if(plans.length)result.development={plans:plans.filter(t=>t.owner===employeeNo||t.jobs?.some(j=>j.mine)||roles.includes('devtest')).slice(0,20),next:'用 patrol_delivery 获取仓库及依赖。前端等待契约时用 patrol_next 的 focus 获取演示指引。watch 中 integration 变化时用 patrol_integration 逐接口核对联调条件，后端先核对 technical 设计。只在获授权时开发，模拟数据不得作为联调证据。'}
           result.handoffs=handoffs(s,teamRoles,employeeNo)
           // Use only an explicitly matched requirement or the caller's pending work.
           const current=[...doc.boards,...doc.sections].find(r=>p.args[1]&&r.id===p.args[1])
@@ -500,6 +511,7 @@ async function serve(c){
   const ldap=c.directory?directoryConfig(c.directory):null
   prepare(root,ldap)
   const directoryApi=directory(root,ldap,grant,scope=>transact(space(scope),scope,(_,s)=>s.book?.title),edge.secure?null:c.port,createCanvas)
+  const ci=ciHooks(process.env.PATROL_CI_HOOKS)
   const push=gitPush(process.env.PATROL_GIT_HOOKS)
   const rpc=remote(edge.origin,(token,scope,payload,contextId)=>dispatch(c,payload.args[0]==='visual'?'/v1/visual':'/v1/requirement',token,hash(scope),{...scope,payload},'mcp',null,contextId),example,
     scope=>transact(space(scope),scope,(_,s)=>s.book))
@@ -520,6 +532,11 @@ async function serve(c){
         res.writeHead(200,{'content-type':(req.url.endsWith('.js')?'application/javascript':'text/css')+'; charset=utf-8','cache-control':'no-cache','x-content-type-options':'nosniff'})
         return res.end(assets.get(req.url))
       }
+      if(req.url==='/hooks/ci'&&req.method==='POST'){
+        if(!ci)return reply(404,{error:'disabled'})
+        try{return reply(200,await ci(req))}
+        catch(e){if(e.message==='forbidden')return reply(403,{error:'forbidden'});throw e}
+      }
       if(req.url==='/hooks/gitlab'&&req.method==='POST'){
         if(!push)return reply(404,{error:'disabled'})
         return reply(200,await push(req))
@@ -527,7 +544,7 @@ async function serve(c){
       if(req.url==='/mcp')return await rpc(req,res)
       if(lan&&req.url==='/view/personal')throw Error('http_local_only')
       if(req.method==='GET'&&(['/','/status','/status.js','/healthz'].includes(req.url)||/^\/projects(?:\/[a-zA-Z0-9_.-]{1,64}){0,6}$/.test(req.url))){
-        if(req.url==='/healthz')return reply(200,{status:'Hub READY',version:'5.6.0-rc.1',uptimeSeconds:Math.floor(process.uptime())})
+        if(req.url==='/healthz')return reply(200,{status:'Hub READY',version:'5.13.0-rc.1',uptimeSeconds:Math.floor(process.uptime())})
         const js=req.url==='/status.js'
         res.writeHead(200,{'content-type':(js?'application/javascript':'text/html')+'; charset=utf-8','cache-control':'no-store',
           'content-security-policy':"default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self' "+edge.origin.replace(/^http/,'ws')+"; img-src blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
@@ -612,7 +629,7 @@ async function serve(c){
   process.once('SIGTERM',stop);process.once('SIGINT',stop)
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(c.port,c.a,resolve)})
   worker.recover();worker.router.recover()
-  console.log('Hub READY · v5.6.0-rc.1 · '+c.port)
+  console.log('Hub READY · v5.13.0-rc.1 · '+c.port)
 }
 const admin=(c,op)=>post({...c,token:c.admin},'stage',{op})
 // One explicit LAN deployment. Never guess between multiple interfaces or
@@ -669,7 +686,7 @@ async function deploy(args,foreground=false){
   }
   return bootstrap(await manage('up',[]))
   async function bootstrap(hub){
-    check(hub.version==='5.6.0-rc.1'&&hub.auth==='ldap','wrong_hub_version')
+    check(hub.version==='5.13.0-rc.1'&&hub.auth==='ldap','wrong_hub_version')
     if(!solo&&!teamFile)return {...hub,web:entry+'/',mcp:entry+'/mcp'}
     const scope=['PRD-001','R15']
     const dir=space(scopeOf(...scope))
@@ -795,7 +812,7 @@ export async function manage(op,args){
   }
   check(existsSync(join(dir,'workspace.sqlite')),'scope_missing')
   if(op==='knowledge'){
-    check((await admin(c,'health')).version==='5.6.0-rc.1','wrong_hub_version')
+    check((await admin(c,'health')).version==='5.13.0-rc.1','wrong_hub_version')
     const pack=args.length===4?JSON.parse(readFileSync(args[3],'utf8').replace(/^\uFEFF/,'')):null
     return transact(dir,scope,(_,s)=>{
       check(s.book,'book_required')

@@ -56,7 +56,7 @@ async function saveModel(payload){
 }
 // A project has its own home. The selected drawing is independent of navigation.
 let view='projects',routeNote='',focusPoint=null
-const allowedViews=['overview','requirements','designs','collab','activity','changes','knowledge','members','settings','canvas']
+const allowedViews=['overview','requirements','designs','technical','collab','activity','changes','knowledge','members','settings','canvas']
 let canvasRoute=null
 const modes=['walk','studio','visual','links']
 const currentFlow=()=>field('project').querySelector('.flow-card:not([hidden]) > .journey')

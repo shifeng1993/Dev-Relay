@@ -5,6 +5,9 @@ import {check,hash,secret,scopeOf} from './common.mjs'
 export function prepareRouting(db){
   db.exec(`CREATE TABLE IF NOT EXISTS repo_routes(
       project TEXT,version TEXT,repo TEXT,branch TEXT,PRIMARY KEY(project,version,repo,branch));
+    CREATE TABLE IF NOT EXISTS repo_products(
+      project TEXT,version TEXT,repo TEXT,branch TEXT,products TEXT,
+      PRIMARY KEY(project,version,repo,branch));
     CREATE TABLE IF NOT EXISTS repo_aliases(
       project TEXT,repo TEXT,alias TEXT COLLATE NOCASE NOT NULL,
       PRIMARY KEY(project,repo),UNIQUE(project,alias));
@@ -32,17 +35,18 @@ export function branch(value){
 // context across two branches of the same repository and project version.
 export const gitSource=(repo,ref)=>hash(['git',repo])+(ref?':'+hash(ref):'')
 export function routes(db,project,rows){
-  const read=()=>db.prepare(`SELECT r.repo AS repository,r.branch,r.version AS projectVersion,a.alias
+  const read=()=>db.prepare(`SELECT r.repo AS repository,r.branch,r.version AS projectVersion,a.alias,p.products
     FROM repo_routes r LEFT JOIN repo_aliases a ON a.project=r.project AND a.repo=r.repo
+    LEFT JOIN repo_products p ON p.project=r.project AND p.repo=r.repo AND p.version=r.version AND p.branch=r.branch
     WHERE r.project=? ORDER BY r.repo,r.branch,r.version`).all(project)
-    .map(({alias,...row})=>alias?{...row,alias}:row)
+    .map(({alias,products,...row})=>({...row,...(alias?{alias}:{}),...(products?{products:JSON.parse(products)}:{})}))
   check(db.prepare('SELECT 1 FROM versions WHERE project=?').get(project),'project_missing')
   if(rows===undefined)return read()
   check(Array.isArray(rows)&&rows.length<=2000,'invalid_routes')
   const before=read()
-  const aliases=new Map(),names=new Map()
+  const aliases=new Map(),names=new Map(),groups=new Map()
   const normalized=rows.map(r=>{
-    check(r&&['branch,projectVersion,repository','alias,branch,projectVersion,repository'].includes(Object.keys(r).sort().join(','))&&typeof r.projectVersion==='string'&&
+    check(r&&['branch,projectVersion,repository','alias,branch,projectVersion,repository'].includes(Object.keys(r).filter(k=>k!=='products').sort().join(','))&&typeof r.projectVersion==='string'&&
       db.prepare('SELECT 1 FROM versions WHERE project=? AND version=?').get(project,r.projectVersion),'invalid_routes')
     const repo=repository(r.repository)
     if(Object.hasOwn(r,'alias')){
@@ -56,8 +60,20 @@ export function routes(db,project,rows){
         names.set(name.toLowerCase(),repo)
       }
     }
-    return [project,r.projectVersion,repo,branch(r.branch)]
+    const tuple=[project,r.projectVersion,repo,branch(r.branch)]
+    const products=r.products===undefined?[]:r.products
+    check(Array.isArray(products)&&products.length<=32&&products.every(n=>typeof n==='string'&&n===n.trim()&&/^[\p{L}\p{N} _.-]{1,40}$/u.test(n)),'invalid_routes')
+    const labels=JSON.stringify([...new Set(products)].sort())
+    check(!groups.has(hash(tuple))||groups.get(hash(tuple))===labels,'invalid_routes')
+    groups.set(hash(tuple),labels)
+    return tuple
   })
+  db.prepare('DELETE FROM repo_products WHERE project=?').run(project)
+  const putGroup=db.prepare('INSERT OR IGNORE INTO repo_products VALUES(?,?,?,?,?)')
+  for(const values of normalized){
+    const labels=groups.get(hash(values))
+    if(labels!=='[]')putGroup.run(...values,labels)
+  }
   db.prepare('DELETE FROM repo_routes WHERE project=?').run(project)
   db.prepare('DELETE FROM repo_aliases WHERE project=?').run(project)
   const insert=db.prepare('INSERT OR IGNORE INTO repo_routes VALUES(?,?,?,?)')

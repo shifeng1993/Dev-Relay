@@ -63,6 +63,7 @@ const explain = (e) =>
     project_conflict: '项目编号已存在或不可用，请核对后再试。',
     invalid_title: '标题为 2 至 100 字的纯文本。',
     scope_required: '项目编号和版本须以英文或数字开头，最长 63 字符，可含点、短横线和下划线。',
+    stale_baseline: '分支提交或仓库范围已变化，请重新打开后核对。',
     invalid_routes: '请检查完整的仓库路径、分支和对应版本。',
     invalid_repository_alias: '别名需用中英文或数字开头，最多 40 字。',
     duplicate_repository_alias: '同一项目内不同仓库不能重名，同一仓库的各个分支应共用别名。',
@@ -177,7 +178,7 @@ export function Workspace({ initial = 'norms', selection, api, close, focusTopic
         return
       }
       const message =
-        op === 'publish'
+        op === 'baseline' ? '已记录该产品的组件版本。' : op === 'publish'
           ? res.step === 'unchanged'
             ? '内容没有变化。'
             : '已发布修订 ' + res.revision + '，涉及 ' + res.touched.length + ' 项需求复核。'
@@ -337,13 +338,14 @@ function Create({ data, tab, save, cancel, mark, compact }) {
       message: '以英文或数字开头，可含点、短横线和下划线，最长 63 字符',
     },
   ]
-  function create({ projectNo, projectVersion, title, copy }) {
+  function create({ projectNo, projectVersion, title, copy, inherit }) {
     const body = {
       existing,
       projectNo: projectNo.trim(),
       projectVersion: projectVersion.trim(),
       title: title.trim(),
     }
+    if (inherit) body.inherit = data.projectVersion
     if (copy) body.copy = { version: data.projectVersion, revision: data.norms.revision }
     save('create', body)
   }
@@ -396,6 +398,11 @@ function Create({ data, tab, save, cancel, mark, compact }) {
             </Form.Item>
           </Col>
         </Row>
+        {existing && data.rights?.routes && data.config?.routes.some(r => r.projectVersion === data.projectVersion) && (
+          <Form.Item name="inherit" valuePropName="checked" initialValue={true}>
+            <Checkbox>沿用 {data.projectVersion} 的仓库分支和产品基线</Checkbox>
+          </Form.Item>
+        )}
         {clone && (
           <Form.Item name="copy" valuePropName="checked">
             <Checkbox>
@@ -433,10 +440,17 @@ function useRows(initial, mark) {
 function Routes({ data, catalog, save, mark, confirm, notify, cancel }) {
   const blank = { alias: '', repository: '', branch: '', projectVersion: data.projectVersion }
   const { config } = data
-  const { rows, add, remove, patch, change } = useRows(config.routes.length ? config.routes : [blank], mark)
+  const { rows, add, remove, patch, change } = useRows(config.routes.length ? config.routes : [blank], () => {
+    setEdited(true)
+    mark()
+  })
   const options = catalog.entries
     .filter((r) => r.projectNo === data.projectNo)
     .map((r) => ({ value: r.projectVersion, label: r.projectVersion }))
+  const [product, setProduct] = useState()
+  const [edited, setEdited] = useState(false)
+  const current = data.baselines?.find(b => b.product === product) || data.baselines?.[0]
+  const productOptions = [...new Set(rows.flatMap(r => r.products || []))].map(value => ({value,label:value}))
   const list = useRef()
   function addMapping() {
     add(blank)
@@ -454,6 +468,7 @@ function Routes({ data, catalog, save, mark, confirm, notify, cancel }) {
     const mappings = rows.map((r) => ({
       alias: (r.alias || '').trim(),
       repository: r.repository.trim(),
+      products: r.products || [],
       branch: r.branch.trim(),
       projectVersion: r.projectVersion,
     }))
@@ -472,7 +487,43 @@ function Routes({ data, catalog, save, mark, confirm, notify, cancel }) {
         </Button>
       </Flex>
       <div ref={list} className="route-list">
-        <Text type="secondary">同一仓库的分支共用别名。</Text>
+        {!!current?.rows.length && !edited && (
+          <Card size="small" title={data.projectVersion + ' · 组件基线'}
+            extra={data.baselines.length > 1 && <Select size="small" value={current.product}
+              options={data.baselines.map(b => ({value:b.product,label:b.product}))} onChange={setProduct} />}>
+            {!!current.product && data.baselines.length === 1 && <Tag>{current.product}</Tag>}
+            <Table size="small" rowKey="key" pagination={false} dataSource={current.rows}
+              expandable={current.rows.some(r=>r.changes?.length) ? {
+                rowExpandable: r => !!r.changes?.length,
+                expandedRowRender: r => r.changes.map(c => (
+                  <div key={c.endpoint}>
+                    <Tag>{({added:'新增接口',removed:'移除接口',changed:'契约变化'})[c.change]}</Tag>
+                    <Text code>{c.endpoint}</Text>
+                  </div>
+                ))
+              } : undefined}
+              columns={[
+                {title:'组件',dataIndex:'alias',ellipsis:true},
+                {title:'已采用',render:(_,r) => <Tooltip title={r.previous && r.previousBranch+' · '+r.previous}>{r.previous?.slice(0,7) || '—'}</Tooltip>},
+                {title:current.environment?'分支':'候选',render:(_,r) => <Tooltip title={r.branch+' · '+(r.latest||'待同步')}>{r.latest?.slice(0,7) || '—'}</Tooltip>},
+                ...(current.environment?[{title:'CI 候选',render:(_,r)=><Tooltip title={r.ci.candidate}>{r.ci.candidate?.slice(0,7)||'—'}</Tooltip>},
+                  {title:current.environment+' 部署',render:(_,r)=>{
+                    const state=r.ci.deploy?.status
+                    return <Tooltip title={r.ci.actual}><Tag color={state==='success'?'green':state==='running'?'blue':state?'red':'default'}>
+                      {({running:'部署中',failed:'失败',canceled:'已取消',success:r.ci.actual?.slice(0,7)})[state]||'待部署'}
+                    </Tag></Tooltip>
+                  }}]:[]),
+                {title:'变化',render:(_,r) => <Tag color={r.status==='update'?'blue':r.status==='reuse'?'default':'gold'}>{({reuse:'沿用',update:'更新',new:'新增',deleted:'分支已删',unknown:'待同步',ambiguous:'多分支',reconcile:'待核对'})[r.status]}</Tag>}
+              ]} />
+            {!!current.removed.length && <Alert type="warning" message={'移除组件 · '+current.removed.map(r=>r.repository.split('/').at(-1)).join('、')} />}
+            <Flex justify="space-between" align="center" style={{marginTop:12}}>
+              <Text type="secondary">{current.from ? '上次记录 · '+current.from : '尚未记录'}</Text>
+              <Button size="small" disabled={!current.ready || (!current.removed.length && current.rows.every(r=>r.status==='reuse'))}
+                onClick={() => confirm((current.environment?'将当前分支提交记录为':'将本次候选记录为')+(current.product || '当前产品')+'的基线？不会触发部署。','记录基线',
+                  () => save('baseline',{product:current.product, stamp:current.stamp}))}>记录基线</Button>
+            </Flex>
+          </Card>
+        )}
         {!rows.length && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="暂无仓库映射" />}
         {rows.map((row, index) => (
           <Card size="small" key={row.key}>
@@ -505,6 +556,10 @@ function Routes({ data, catalog, save, mark, confirm, notify, cancel }) {
                   value={row.repository}
                   onChange={(e) => patch(row, { repository: e.target.value })}
                 />
+              </Form.Item>
+              <Form.Item label="适用产品">
+                <Select mode="tags" maxTagCount="responsive" value={row.products || []} options={productOptions}
+                  placeholder="全部产品共用" onChange={products=>patch(row,{products})} />
               </Form.Item>
               <Row gutter={14}>
                 <Col span={14}>

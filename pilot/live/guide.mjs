@@ -19,10 +19,14 @@ function development(plan,routes,role,owner,source) {
   if (status==='mapping_changed') return {step:'mapping_changed',message:'请项目负责人核对仓库映射，禁止沿用旧计划。'}
   if (!plan.jobs) return wait('等待负责人安排开发。')
   if (plan.test?.result==='blocked') return {step:'blocked',reason:plan.test.reason,summary:plan.test.summary,message:'先排除阻塞，禁止重复回填。'}
+  if (['waiting_deployment','deployment_failed'].includes(status)&&role==='devtest')
+    return {step:status,tool:'patrol_watch',args:{cursor:'-'},deployment:plan.deployment,
+      message:status==='deployment_failed'?'流水线失败或取消，先核实环境。':'等待相关组件部署完成，收到 start 后按指引执行。'}
   if (status==='missing_devtest') return {step:'missing_devtest',message:'缺少研发自测成员，请负责人核实分工。'}
   if (status==='selftest' && role==='devtest') return {step:'test',build:plan.build,
+    ...(plan.jobs.some(j=>j.kind==='front')?{tool:'patrol_browser',args:{id}}:{}),
     targets:plan.jobs.filter(j=>j.kind!=='contract').map(j=>({route:j.route,commit:j.result.commit})),
-    message:'核对实际检出版本，执行联调。按真实结果用 patrol_build_test 回填，失败用 auto 与 checks。'}
+    message:'有浏览器清单时按 patrol_browser 的说明执行并回填一次。仅无接口任务沿用 patrol_build_test，失败用 auto 与 checks。'}
   const mine=plan.jobs.filter(j=>j.role===role&&j.mine)
   const inbox=mine.flatMap(j=>j.inbox??[])
   const question=inbox.find(q=>q.status==='asking')
@@ -42,13 +46,21 @@ function development(plan,routes,role,owner,source) {
     const failure=ready.lastFailure?.attempt===ready.attempt?ready.lastFailure:undefined
     return {step:failure?'repair':ready.kind,tool:'patrol_build_take',
       args:{id,key:ready.key,repository:route.repository,branch:route.branch,requestId:randomUUID()},
+      integration:ready.integration,
       cases:failure?.checks?.map(c=>c.caseId),
-      message:'先核对是否已领取，断线重试复用原 requestId。只执行授权范围内的操作。'}
+      message:failure?'领取后核对 lastFailure，先复现失败。在已有开发授权内修复对应仓库并运行回归，提交新版本后交付，等待研发自测复测。禁止改弱断言或改写契约规避失败。':'先核对是否已领取，断线重试复用原 requestId。只执行授权范围内的操作。'}
   }
+  const demo=mine.find(j=>j.kind==='front'&&j.status==='waiting'&&!j.showcaseAt)
+  if(demo&&source!=='product')return {step:'showcase',tool:'patrol_showcase',args:{id,key:demo.key,action:'preview'},
+    message:'前端可先做隔离演示，复用原型、关联设计稿和组件库。真实接口就绪后再联调，不用模拟结果提交测试。'}
   if(held)return {step:held.status,peer:held.peer,reply:held.resume,tool:'patrol_watch',
     message:held.status==='peer_stale'?'依据或成员变化，核实后用 peer_cancel 撤回旧问题。':'仅此任务等待。用 patrol_watch 补收，其他工作继续。gap 不可当作事实。'}
   if(mine.some(j=>j.status==='busy'))return {step:'busy',message:'任务已被领取。本人断线可用原 requestId 恢复，勿重复提交。'}
   if(owner&&plan.jobs.some(j=>j.status==='no_member'))return {step:'no_member',message:'部分任务没有可用成员，请核对项目分工。'}
+  const deployed=mine.find(j=>j.start)
+  if(deployed)return {step:'integrate',...deployed.start,message:'相关服务已部署，读取联调清单核实真实请求。仅研发自测角色回填最终结果。'}
+  const integrating=mine.find(j=>j.integration&&j.status!=='reported')
+  if(integrating)return {...wait('通过 patrol_watch 等待依赖变更，收到变化后按 integration 核对本次可联调的接口。'),integration:integrating.integration}
   return wait('暂无本角色可执行的实现。用 patrol_watch 等待本人待办变化。')
 }
 

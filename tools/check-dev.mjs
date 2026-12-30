@@ -4,7 +4,7 @@ import {trial} from './local-trial.mjs'
 import {prepare} from './peer-project.mjs'
 import {execFileSync,spawn} from 'node:child_process'
 import {join} from 'node:path'
-import {readFileSync,writeFileSync,mkdirSync,unlinkSync,readdirSync} from 'node:fs'
+import {readFileSync,writeFileSync,mkdirSync,unlinkSync,readdirSync,cpSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import {createInterface} from 'node:readline'
 import {once} from 'node:events'
@@ -20,6 +20,16 @@ await trial(async env=>{
  git('init','-q','-b','main')
  git('remote','add','origin','https://'+repos.front+'.git')
  const files=example(cwd)
+ const vue=process.argv.includes('--vue')
+ if(vue){
+  cpSync(process.env.RELAY_VUE_MODULES,join(cwd,'node_modules'),{recursive:true,verbatimSymlinks:true})
+  writeFileSync(join(cwd,'.gitignore'),'node_modules/\n')
+  writeFileSync(join(cwd,'package.json'),JSON.stringify({dependencies:{vue:'^3.5.0'},scripts:{build:'vite build',test:'node --test'}}))
+  writeFileSync(join(cwd,'index.html'),'<script type="module" src="/src/main.js"></script>')
+  writeFileSync(join(cwd,'vite.config.mjs'),'import vue from "@vitejs/plugin-vue";export default {plugins:[vue()]}')
+  writeFileSync(join(cwd,'src/App.vue'),'<template><p>Workspace</p></template>')
+  writeFileSync(join(cwd,'src/main.js'),'import App from "./App.vue"; import {createApp} from "vue";createApp(App).mount("#app")')
+ }
  const file=join(cwd,'src/filter.mjs')
  const other=join(cwd,'src/export.mjs')
  const test=join(cwd,'test/alerts.test.mjs')
@@ -46,6 +56,12 @@ await trial(async env=>{
  try{
   assert.equal(startup(),'idle')
   const first=session()
+  if(vue){
+   const detected=await first.send('workspace')
+   assert.equal(detected.targets[0].kind,'vue3')
+   assert.equal(detected.targets[0].commands.length,2)
+   await assert.rejects(first.send('workspace',{command:'untrusted'}),/code_arguments/)
+  }
   const {contextId}=await first.send('next',{repository:repos.front,branch:'main',asRole:'front',focus:id})
   const addr={id,key,asRole:'front',contextId}
   const begin={...addr,repository:repos.front,branch:'main',requestId:randomUUID()}
@@ -110,6 +126,7 @@ await trial(async env=>{
   const passed=await second.send('dev_fix',edit)
   assert.equal(passed.step,'passed',JSON.stringify(passed))
   assert.equal(passed.passed,5)
+  if(vue)assert.deepEqual(passed.stages,['test','build'])
   await second.stop()
   assert.equal(startup(),'review')
   assert.equal((await job('front')).status,'busy')

@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import {
   Alert,
@@ -292,7 +293,7 @@ function download(pack) {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
 
-function Browser({ a, store, open }) {
+function Browser({ a, store, open, actions }) {
   const [local, setLocal] = useState(null)
   const [search, setSearch] = useState('')
   const [filter, setFilter] = useState('')
@@ -484,32 +485,44 @@ function Browser({ a, store, open }) {
           <Text className="kb-total" type="secondary">
             {results.length} 份
           </Text>
-          {target ? (
-            <Upload
-              accept={uploadOnly ? '.md,.markdown,.html,.htm,.txt' : acceptKnowledge}
-              multiple
-              showUploadList={false}
-              disabled={busy}
-              beforeUpload={(file, list) => {
-                if (file === list[0]) upload(list)
-                return Upload.LIST_IGNORE
-              }}
-            >
-              <Tooltip
-                title={
-                  uploadOnly
-                    ? '可新增 Markdown、TXT 或 HTML，每份最多 500 KB'
-                    : 'Markdown、TXT 或 HTML，每份最多 500 KB。JSON 快照可单独导入。'
-                }
-              >
-                <Button type="primary" loading={busy} icon={<UploadOutlined />}>
-                  上传文档
-                </Button>
-              </Tooltip>
-            </Upload>
-          ) : (
-            <Tag>{sample ? '演练资料 · 只读' : '只读'}</Tag>
-          )}
+          {actions &&
+            createPortal(
+              <>
+                {target ? (
+                  <Upload
+                    accept={uploadOnly ? '.md,.markdown,.html,.htm,.txt' : acceptKnowledge}
+                    multiple
+                    showUploadList={false}
+                    disabled={busy}
+                    beforeUpload={(file, list) => {
+                      if (file === list[0]) upload(list)
+                      return Upload.LIST_IGNORE
+                    }}
+                  >
+                    <Tooltip
+                      title={
+                        uploadOnly
+                          ? '可新增 Markdown、TXT 或 HTML，每份最多 500 KB'
+                          : 'Markdown、TXT 或 HTML，每份最多 500 KB。JSON 快照可单独导入。'
+                      }
+                    >
+                      <Button type="primary" loading={busy} icon={<UploadOutlined />}>
+                        导入文档
+                      </Button>
+                    </Tooltip>
+                  </Upload>
+                ) : (
+                  <Tooltip title={sample ? '演练资料只读' : '当前角色没有文档上传或编辑权限'}>
+                    <span>
+                      <Button disabled icon={<UploadOutlined />}>
+                        导入文档
+                      </Button>
+                    </span>
+                  </Tooltip>
+                )}
+              </>,
+              actions,
+            )}
           {!!menu.length && (
             <Dropdown disabled={busy} trigger={['click']} menu={{ items: menu }} placement="bottomRight">
               <Button icon={<EllipsisOutlined />} aria-label="更多操作" />
@@ -687,7 +700,15 @@ function Browser({ a, store, open }) {
   )
 }
 
-export function Knowledge({ full = false, a, d, open, store }) {
+export function Knowledge({ full = false, a, d, open, store, actions }) {
   if (!full) return <Overview summary={d.doc.knowledge} go={() => a.go('knowledge')} />
-  return <Browser key={store.projectNo + '/' + store.projectVersion} a={a} store={store} open={open} />
+  return (
+    <Browser
+      actions={actions}
+      key={store.projectNo + '/' + store.projectVersion}
+      a={a}
+      store={store}
+      open={open}
+    />
+  )
 }

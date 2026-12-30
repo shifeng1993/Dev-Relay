@@ -77,7 +77,7 @@ await trial(async({call,restart,cli,home})=>{
  assert.equal((await focus('back')).guide.step,'wait')
  const proposal=await call('product','plan',preview.guide.args)
  await call('product','plan',{...preview.guide.args,apply:proposal.review})
- assert.equal((await focus('front')).guide.step,'wait')
+ assert.equal((await focus('front')).guide.step,'showcase')
  assert.equal((await focus('back',{repository:undefined,branch:undefined,projectNo:'ALERT',projectVersion:'R1'})).guide.step,'match_git')
  const backend=await focus('back')
  assert.equal(backend.guide.tool,'patrol_build_take')

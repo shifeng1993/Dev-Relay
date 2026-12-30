@@ -1,4 +1,4 @@
-# 巡检台 Hub 5.6.0-rc.1 部署
+# 巡检台 Hub 5.13.0-rc.1 部署
 
 **没有域名时**　同机 Nginx 可使用 [IP 自签工具](ip-https/README.md)，入口为 https://内网IPv4:8443 。使用生成的 patrol.conf 即可，跳过下面的域名站点安装步骤。
 
@@ -62,3 +62,67 @@ serve 前台运行，deploy 后台启动，参数相同。入口设置保存在�
 - 如无麦克风提示，检查页面证书、站点权限及 `window.isSecureContext`。服务器启动成功不代表证书受信、LDAP 登录或 ASR 服务均已实测。
 
 参考 [Nginx WebSocket 代理说明](https://nginx.org/en/docs/http/websocket.html) 和 [浏览器麦克风权限](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)。
+
+<a id="ci"></a>
+## 可选的 CI 构建与部署通知
+
+Hub 通过回调获知部署结果。接入只需改 Hub 和共享流水线模板。未配置时接口关闭，原有浏览器联调流程可继续使用。
+
+### 1. 在 Hub 绑定目标环境
+
+先核对项目版本下各组件的仓库、分支和产品归属。每个项目版本的每个产品支持一个测试环境。不同产品可复用仓库，分别上报各自环境的部署结果。没有产品分组时使用空字符串。新版本需添加对应的绑定。
+
+用 `node -e "console.log(require('node:crypto').randomBytes(32).toString('base64url'))"` 为每个绑定生成独立令牌。使用以下结构在代码目录外创建 `/etc/dev-relay/ci-hooks.json`，替换示例值，限制为 Hub 服务账号可读。不要使用个人 MCP Key。
+
+```json
+[
+  {
+    "projectNo": "DEMO",
+    "projectVersion": "R1",
+    "product": "运维",
+    "environment": "test",
+    "token": "<替换为生成的独立令牌>"
+  }
+]
+```
+
+启动前设置 `PATROL_CI_HOOKS=/etc/dev-relay/ci-hooks.json`。使用 systemd 时在该服务的 [Service] 段加入 `Environment=PATROL_CI_HOOKS=/etc/dev-relay/ci-hooks.json`，重载服务配置并重启 Hub。修改绑定后也需要重启。首次接入时按实际部署记录为现有组件各补报一次 deploy success，以后只报有变化的组件。无法确认的版本留空等待，禁止用分支最新提交代替实际部署记录。
+
+### 2. 共享流水线配置一次
+
+把发行包的 `tools/ci-report.mjs` 放在受信任的共用执行机上（Node.js 22.22+，无 npm 依赖）。设置 `RELAY_CI_URL` 为 Hub 的完整回调地址，例如 `https://patrol.example.com/hooks/ci`，将绑定令牌存入流水线的受保护、掩码变量 `RELAY_CI_TOKEN`。只给受信任的上报步骤使用。优先使用 HTTPS。不要把令牌传给不可信的分支脚本。
+
+| 上报字段 | 默认读取 | 其他 CI 或独立部署任务可覆盖 |
+| --- | --- | --- |
+| repository | CI_PROJECT_URL | RELAY_REPOSITORY，使用已映射的业务仓库地址，不含凭据 |
+| branch | CI_COMMIT_BRANCH | RELAY_BRANCH，使用构建来源分支 |
+| commit | CI_COMMIT_SHA | RELAY_COMMIT，使用制品对应的完整小写 Git 提交 |
+| sequence | CI_PIPELINE_ID | RELAY_SEQUENCE，递增正整数 |
+
+将下列命令分别放到对应事件的步骤中。构建和部署分离时，部署任务从实际制品元数据取仓库、分支和提交，不能取部署脚本自身的 Git 信息。
+
+```sh
+# 构建完成
+node /opt/patrol/tools/ci-report.mjs build success
+# 开始替换环境中的制品
+node /opt/patrol/tools/ci-report.mjs deploy running
+# 仅当目标实例完成切换且健康检查通过
+node /opt/patrol/tools/ci-report.mjs deploy success
+# 失败分支改报 deploy failed 或 build failed，取消时用 canceled
+```
+
+同一绑定、仓库和分支的 build 与 deploy 分别排序。一次操作的 running 与终态使用同一序号。重试、重新部署和回滚使用更大的序号，回滚提交填回滚后实际运行的版本。若 CI 重跑复用同一流水线号，应从首次接入起使用包含尝试次序的递增序号。网络重发重复使用原事件。丢失回调时按实际记录补报，Hub 不主动查询流水线。
+
+### 3. 没有 Node 的流水线
+
+可直接发送 `POST /hooks/ci`，请求头包含 `Authorization: Bearer <令牌>` 和 `Content-Type: application/json`。正文仅允许以下六项，不上传日志、密钥或业务数据。
+
+```json
+{"repository":"https://git.example.com/team/service","branch":"main","commit":"0123456789abcdef0123456789abcdef01234567","stage":"deploy","status":"success","sequence":102}
+```
+
+HTTP 200 返回 recorded（已记录）、unchanged（重复）或 ignored（迟到）。403 检查令牌与入口，404 检查是否启用，409 检查仓库映射、载荷及序号冲突。各 CI 平台可在公共模板映射上述变量或直接转发标准事件，平台原始回调格式需在内网核对。
+
+### 4. 验收
+
+在测试环境选一条只读查询。先上报构建成功，确认联调仍等待。再按部署记录逐个上报依赖，确认另一产品的同名服务不能解除等待。最后一个依赖就绪时，观察在线 Agent 的 `patrol_watch` 返回 start。使用测试账号完成查询并回填，再用更大序号上报回滚，确认旧证据失效。部署失败先排查环境，不自动退回业务代码。该接口不触发实际部署。

@@ -62,8 +62,10 @@ export function peerAsk(s,p,row,all,team,t,who,actor,current,rest,handler){
   return {step:'unchanged',number:t.peer.number,target:t.peer.target}
  }
  check(t.claim?.actor===actor&&t.claim.proof===hash(ticket)&&current.status==='busy','invalid_lease')
- check(implementation(t)&&topicOK(topic)&&topic.startsWith('technical.')&&clean(question,6,240),'peer_fields')
- const candidates=p.jobs.filter(j=>implementation(j)&&j.key!==t.key)
+ check(topicOK(topic)&&topic.startsWith('technical.')&&clean(question,6,240),'peer_fields')
+ const related=p.technical?.docs.find(d=>d.route===t.route)?.related??[]
+ const candidates=p.jobs.filter(j=>j.key!==t.key&&(implementation(t)?implementation(j):
+   j.kind==='contract'&&related.includes(j.route)))
  const linked=candidates.filter(j=>t.after.some(k=>p.jobs.some(u=>u.key===k&&u.route===j.route)))
  const choice=target==='auto'?(linked.length?linked:candidates):candidates.filter(j=>j.key===target)
  check(choice.length===1,choice.length?'peer_ambiguous':'peer_unassigned')

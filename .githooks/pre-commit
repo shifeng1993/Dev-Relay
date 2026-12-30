@@ -7,7 +7,7 @@ const stop = message => { console.error(message); process.exit(1) }
 
 // Check the index, including forced adds, binary files and rename destinations.
 const paths = git('diff','--cached','--no-renames','--diff-filter=ACMRT','--name-only','-z').split('\0').filter(Boolean)
-const local = /(^|\/)(?:\.env(?:\..*)?|\.npmrc|(?:login|credentials|directory|agents|routes|team|channels)\.json|id_(?:rsa|dsa|ecdsa|ed25519)|[^/]*\.(?:pem|key|p12|pfx|jks|bundle|sqlite3?|db)(?:-wal|-shm|-journal)?)$/i
+const local = /(^|\/)(?:\.env(?:\..*)?|\.npmrc|(?:login|credentials|ci-hooks|directory|agents|routes|team|channels)\.json|id_(?:rsa|dsa|ecdsa|ed25519)|[^/]*\.(?:pem|key|p12|pfx|jks|bundle|sqlite3?|db)(?:-wal|-shm|-journal)?)$/i
 const generated = /^(?:dist|offline|ip-https\/(?:private|server\.[^/]+))\/|(^|\/)(?:\.patrol-agents-21|\.runtime|node_modules)\//i
 for (const path of paths) {
   if (path === 'pilot/discovery/project/team.json' || /(^|\/)\.env\.example$/.test(path)) continue

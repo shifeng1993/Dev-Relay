@@ -1,4 +1,13 @@
 const help={
+  deployment_required:'当前构建与测试部署不一致，重新读取 patrol_delivery，等待对应部署成功。',
+  invalid_browser:'浏览器证据格式或范围错误。按清单顺序仅传结构化结果。',
+  stale_browser:'联调依据已变化或已经通过。重新获取清单，不沿用原结果。',
+  stale_deployment:'未能核实部署提交与本次构建一致。先检查测试环境。',
+  stale_showcase:'模拟依据发生变化，请重新预览。',
+  invalid_technical:'核对模板或设计章节格式及长度，只传纯文本和支持的字段。',
+  stale_technical:'设计文档或模板已更新，重新读取并合并变更。',
+  invalid_inventory:'服务信息仅接受方法、相对路径、服务名、路由和字段类型。请核对结构及条数。',
+  stale_baseline:'候选基线有变化或存在未确认的仓库提交，请刷新核对。',
   stale_candidate:'当前候选、授权或工程基线已变化。重新核对契约、项目版本和工作区，不使用旧回执。',
   invalid_policy:'只接受获准的处理人筛选规则，禁止携带源码或命令。',
   code_plan_changed:'本地计划与原任务不匹配。保留文件并核对原工作区，不执行新改动。',
@@ -14,7 +23,7 @@ const help={
   peer_unassigned:'没有可核实的对端实现任务或成员，先核对计划与授权。',
   stale_peer:'问题、授权、依赖或仓库依据已变。重新查 focus，不得沿用旧答复。',
   peer_conflict:'已有不同回执。不得覆盖或伪造事实。',
-  peer_fields:'仅已领取的实现任务可提问，topic 用 technical.字段名，问题 6 至 240 字，勿传秘密。',
+  peer_fields:'已领取契约设计或实现任务可提问，topic 用 technical.字段名，问题 6 至 240 字，勿传秘密。',
 
   technical_evidence_required:'技术建议先记 proposed。用 patrol_consult 向相应研发核实，再读本需求 consults。仅可原样引用当前同主题一致的研发 fact。缺口、分歧和新条件需补核。',
   original_locked:'只有创建原型时可传 original。修改时读取最新 stamp，省略 original。',

@@ -1,3 +1,5 @@
+import { Showcase } from './Showcase.jsx'
+import { Technical } from './Technical.jsx'
 import { Designs } from './Designs.jsx'
 import { GalleryHorizontalEnd } from 'lucide-react'
 import { ProjectArt } from './ProjectArt.jsx'
@@ -111,6 +113,7 @@ const pages = {
   overview: ['项目概览', LayoutGrid],
   requirements: ['需求与原型', PanelsTopLeft],
   designs: ['UI 设计稿', GalleryHorizontalEnd],
+  technical: ['后端设计', FileText],
   collab: ['我的协作', MessagesSquare],
   activity: ['项目动态', Activity],
   knowledge: ['项目知识库', BookOpen],
@@ -442,7 +445,7 @@ function Rail() {
       <Text type="secondary" className="pa-nav-title">
         项目工作
       </Text>
-      {['overview', 'requirements', 'designs', 'collab', 'knowledge', 'activity'].map(entry)}
+      {['overview', 'requirements', 'designs', 'technical', 'collab', 'knowledge', 'activity'].map(entry)}
       <Divider />
       <Text type="secondary" className="pa-nav-title">
         团队
@@ -876,7 +879,7 @@ function BoardCover({ board }) {
 }
 
 function BoardRow({ board: b, remove }) {
-  const { open, a } = usePortal()
+  const { open, a, store } = usePortal()
   const flow = isFlow(b)
   const p = b.prototype
   const name = titleOf(b)
@@ -895,6 +898,9 @@ function BoardRow({ board: b, remove }) {
     : [b.revision && '修订 ' + b.revision, p && '原型 v' + p.version].filter(Boolean)
   const controls = (
     <Space className="br-controls" size={6}>
+      {store?.showcases?.includes(b.id) && (
+        <Button type="primary" onClick={() => open('showcase', b.id)}>前端演示</Button>
+      )}
       {flow && (
         <Tooltip title="查看需求原文">
           <Button
@@ -1334,6 +1340,7 @@ function Tasks() {
   )
 }
 function Body() {
+  const [knowledgeActions, setKnowledgeActions] = useState(null)
   const { d, a, open, store, tab, setTab } = usePortal(),
     { view, selection: s, doc } = d
   if (!s) return <Projects />
@@ -1375,6 +1382,7 @@ function Body() {
           )}
         </div>
         <Space>
+          {view === 'knowledge' && <div className="kb-actions" ref={setKnowledgeActions} />}
           {overview && store?.rights?.version && (
             <Button type="primary" icon={icon(Plus)} onClick={() => open('workspace', 'version')}>
               新建版本
@@ -1427,6 +1435,7 @@ function Body() {
       {view === 'designs' && (
         <Designs key={s.project.projectNo + '/' + s.version.id} a={a} doc={doc} selection={s} />
       )}
+      {view === 'technical' && <Technical key={s.project.projectNo + '/' + s.version.id} a={a} selection={s} />}
       {view === 'collab' && <CollaborationInbox />}
       {activity && (
         <Segmented
@@ -1457,7 +1466,7 @@ function Body() {
         ) : view === 'settings' ? (
           <ProjectSettings store={store} />
         ) : view === 'knowledge' ? (
-          <Knowledge full {...{ a, d, open, store, tab, setTab }} />
+          <Knowledge full actions={knowledgeActions} {...{ a, d, open, store, tab, setTab }} />
         ) : (
           <Members {...{ store, d, open }} />
         ))}
@@ -1563,6 +1572,8 @@ function Dialogs({ modal, close }) {
       return d.personal && <Model close={close} />
     case 'impact':
       return <Impacts doc={d.doc} close={close} />
+    case 'showcase':
+      return <Showcase a={a} selection={d.selection} id={modal.arg} close={close} />
     case 'detail':
       return <Detail id={modal.arg} close={close} />
     case 'workspace':
