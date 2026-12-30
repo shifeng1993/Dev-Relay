@@ -1,0 +1,3 @@
+# Model checksums cover the original bytes, including line endings on Windows.
+pilot/live/vendor/bge/model_quantized.onnx binary
+pilot/live/vendor/bge/vocab.txt -text

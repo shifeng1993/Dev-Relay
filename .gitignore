@@ -32,6 +32,8 @@ ip-https/Patrol-Root.cer
 /pilot/live/vendor/*/*
 !/pilot/live/vendor/*/*LICENSE
 !/pilot/live/vendor/bge/NOTICE.md
+!/pilot/live/vendor/bge/model_quantized.onnx
+!/pilot/live/vendor/bge/vocab.txt
 
 # Local credentials, data and Git backups
 login.json

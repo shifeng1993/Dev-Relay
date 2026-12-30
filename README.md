@@ -4,7 +4,7 @@
 
 ## 从源码构建
 
-使用 Node.js 22.22.0 或更高版本、npm 和 curl。在仓库根目录执行以下命令。
+使用 Node.js 22.22.0 或更高版本和 npm。在仓库根目录执行以下命令。
 
 ```sh
 npm --prefix web ci
@@ -12,9 +12,9 @@ npm --prefix web run build
 node run.mjs doctor
 ```
 
-构建会生成前端和 Hub 运行依赖。首次构建从 Hugging Face 下载固定版本的中文向量模型和词表，并校验 SHA-256。运行时使用本地模型。
+中文向量模型和词表随 Git 仓库一起提供，无需 Git LFS。构建时校验本地文件的 SHA-256，无需连接 Hugging Face。如果之前已成功安装依赖，只在下载模型时报错，执行 `git pull --ff-only` 后直接重跑 `npm --prefix web run build`。
 
-内网构建可使用内部 npm 镜像或离线缓存，并设置环境变量 `BGE_DIR` 指向已解压的 v5.6 Hub 包中的 `pilot/live/vendor/bge` 目录。只需其中的 `model_quantized.onnx` 和 `vocab.txt`。也可以在联网机器构建后执行 `python3 tools/build.py`，将 `dist/` 下的 Hub ZIP 复制到内网，部署端只需 Node.js。
+内网安装依赖可使用内部 npm 镜像或离线缓存。若源码副本缺少模型文件，仍可设置 `BGE_DIR` 指向包含 `model_quantized.onnx` 和 `vocab.txt` 的目录。构建后执行 `python3 tools/build.py` 可生成 Hub ZIP，部署端只需 Node.js。
 
 ## 启动 Hub
 
