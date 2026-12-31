@@ -4,10 +4,14 @@ import {trial} from './local-trial.mjs'
 import {prepare} from './peer-project.mjs'
 import {execFileSync,spawn} from 'node:child_process'
 import {join} from 'node:path'
-import {readFileSync,writeFileSync,mkdirSync,unlinkSync,readdirSync,cpSync} from 'node:fs'
+import {readFileSync,writeFileSync,mkdirSync,unlinkSync,readdirSync,cpSync,existsSync} from 'node:fs'
 import {randomUUID} from 'node:crypto'
 import {createInterface} from 'node:readline'
 import {once} from 'node:events'
+if(process.argv.includes('--vue')&&!existsSync(process.env.RELAY_VUE_MODULES??'')){
+ console.error('dependencies_missing · --vue 需要 RELAY_VUE_MODULES 指向已安装的测试依赖目录。')
+ process.exit(1)
+}
 await trial(async env=>{
  const {repos,keys,home,base,mcp,call,restart}=env
  const {id,job}=await prepare(env)

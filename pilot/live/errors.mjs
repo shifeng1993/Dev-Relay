@@ -48,6 +48,8 @@ const help={
   plan_conflict:'已有不同安排，先核对开发范围或修订 PRD',
   design_review_required:'关联 UI 设计稿有变化，先请产品核对影响范围',
   stale_build:'请读取 patrol_delivery 并按新的代码组合重新验证',
+  write_id_conflict:'该请求编号已绑定其他参数。先读取当前任务进度，勿自动换号重试。',
+  stale_write_receipt:'原操作已有记录，但任务或租约已变化。先核对 patrol_today 和当前工作区，勿重放。',
   request_expired:'原领取已失效，先核对已完成工作，再生成新的 requestId',
   invalid_contract:'契约任务需 action=contract 且 commit 传 -',
   invalid_scope_files:'请传 1 到 128 个仓库相对路径，使用正斜线，禁止绝对路径、上级目录和源码。',

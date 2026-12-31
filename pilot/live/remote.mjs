@@ -154,6 +154,7 @@ function list(roles){
     if(op==='build_take')properties.restore={type:'string',description:'仅恢复中断任务时沿用 recover 提供的值。'}
     if(op==='build_take')properties.resume={type:'string',description:'仅接续时原样传 focus 返回的 resume 问题编号。'}
     if(op==='build_update'){
+      properties.requestId={type:'string',pattern:'^[a-zA-Z0-9_-]{12,80}$',description:'适配器自动填写。直连时每次新操作使用新编号，断线仅用同一编号和完全相同的参数核对回执。'}
       properties.action.description='renew、release 无需补充字段，reserve 传 files，checkpoint、handoff 传 summary，contract 传 summary、source，commit 三者 commit、summary、source 都要传。'
       properties.files={type:'string',description:'实现任务可传仓库相对路径 JSON 数组，最多 128 项。reserve 时必填，checkpoint 或 commit 时可随附。由 Agent 从计划改动或 Git 差异提取，无需用户登记。禁止上传文件内容、敏感路径或绝对路径。'}
       properties.interfaces={type:'string',description:'仅 contract 可填。变更接口 JSON 数组字符串，每项含 method、path，及 request 或 response 字段类型表。例 [{"method":"GET","path":"/alerts","request":{"since":"date?"}}]。支持 string/date/datetime/integer/number/boolean/object/array，? 表示可选。只填字段类型。'}
@@ -207,7 +208,7 @@ export function remote(url,run,example,describe,read){
     const content=(text,isError=false)=>ok({content:[{type:'text',text}],isError})
     const params=msg.params??{}
     if(msg.method==='initialize')return ok({protocolVersion:versions.includes(params.protocolVersion)?params.protocolVersion:versions[0],
-      capabilities:{tools:{}},serverInfo:{name:'patrol-hub',version:'5.19.0-rc.1'},
+      capabilities:{tools:{}},serverInfo:{name:'patrol-hub',version:'5.19.1-rc.1'},
       instructions:instructions(auth.roles)})
     if(msg.method==='ping')return ok({})
     if(msg.method==='tools/list')return ok({tools:list(auth.roles)})
@@ -265,7 +266,8 @@ export function remote(url,run,example,describe,read){
     if(op==='build_take'&&a.resume!==undefined)args.push(a.resume)
     if(op==='build_update'&&(a.interfaces!==undefined||a.contractStamp!==undefined))
       args.push(a.interfaces??null,a.contractStamp??null)
-    if(a.guard!==undefined&&op!=='recover'||a.restore!==undefined||a.files!==undefined)args.push({guard:a.guard,restore:a.restore,files:a.files})
+    if(a.guard!==undefined&&op!=='recover'||a.restore!==undefined||a.files!==undefined||op==='build_update'&&a.requestId!==undefined)
+      args.push({guard:a.guard,restore:a.restore,files:a.files,writeId:op==='build_update'?a.requestId:undefined})
     if(op==='build_test'&&a.checks!==undefined)args.push(a.checks)
     if(op==='build_test'&&a.evidence!==undefined)args.push({evidence:a.evidence})
     if(op==='take'&&(a.requestId!==undefined||a.key!==undefined))args.push(a.requestId,a.key)

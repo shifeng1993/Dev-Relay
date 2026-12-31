@@ -46,6 +46,10 @@ export function coordinator(root,space){
     }))
   }
   async function run(scope,job,abort){
+    // Taking a queue slot is not authorization to send. Let pending
+    // logout/config changes settle and check the live grant at dispatch.
+    await new Promise(resolve=>setImmediate(resolve))
+    if(stopped||abort.signal.aborted)return
     const ctx=visit(scope,job,false)
     if(!ctx)return
     let role
@@ -63,7 +67,7 @@ export function coordinator(root,space){
       const [key,{scope,job}]=pending.entries().next().value
       pending.delete(key)
       const abort=new AbortController()
-      running.set(key,abort)
+      running.set(key,{scope,job,abort})
       run(scope,job,abort).catch(()=>{
         if(!stopped)setTimeout(()=>wake(scope,job),3000).unref()
       }).finally(()=>{running.delete(key);pump()})
@@ -77,5 +81,12 @@ export function coordinator(root,space){
       catch{console.error('routing_recovery_failed')}
     }
   }
-  return {schedule,recover,stop(){stopped=true;for(const c of running.values())c.abort()}}
+  // Called only after the session/profile transaction has committed.
+  function recheck(){
+    for(const {scope,job,abort} of running.values()){
+      try{if(!visit(scope,job,false))abort.abort()}
+      catch{abort.abort()}
+    }
+  }
+  return {schedule,recover,recheck,stop(){stopped=true;for(const {abort} of running.values())abort.abort()}}
 }

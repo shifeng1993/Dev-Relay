@@ -228,7 +228,32 @@ export function buildActor(db,s,fp,context,who,role,epoch=roleEpoch(db,s,who,rol
  return hash(epoch?[fp,context,who,role,epoch]:[fp,context,who,role])
 }
 export const continuationId=claim=>'again_'+short([claim.nonce,claim.request])
-export function work(db,s,team,who,role,context,fp,args,handler){
+// The receipt and workspace state commit in the same SQLite transaction.
+// Keep only fingerprints and bounded update acknowledgments, never a ticket,
+// guard, source, checkpoint text or a build_take response.
+function recordUpdateOnce(storage,fp,actor,args,options,basis,execute){
+ const id=options.writeId
+ if(id===undefined)return execute()
+ check(typeof id==='string'&&/^[a-zA-Z0-9_-]{12,80}$/.test(id),'invalid_request_id')
+ const key=hash([fp,id]),digest=hash([actor,args,options.guard,options.files])
+ storage.exec(`CREATE TABLE IF NOT EXISTS build_receipts(
+   id TEXT PRIMARY KEY, digest TEXT NOT NULL, basis TEXT NOT NULL, ack TEXT NOT NULL, expires INTEGER NOT NULL);
+   CREATE INDEX IF NOT EXISTS receipt_expiry ON build_receipts(expires)`)
+ const prev=storage.prepare('SELECT * FROM build_receipts WHERE id=?').get(key)
+ if(prev){
+  check(prev.digest===digest,'write_id_conflict')
+  check(prev.expires>Date.now()&&prev.basis===basis(),'stale_write_receipt')
+  return JSON.parse(prev.ack)
+ }
+ const result=execute()
+ const now=Date.now()
+ storage.prepare('DELETE FROM build_receipts WHERE expires<=?').run(now)
+ storage.prepare('INSERT INTO build_receipts VALUES(?,?,?,?,?)')
+   .run(key,digest,basis(),JSON.stringify(result),now+86400000)
+ return result
+}
+
+export function work(db,s,team,who,role,context,fp,args,handler,storage){
  const options=args.at(-1)?.constructor===Object?args.at(-1):{}
  if(options===args.at(-1))args=args.slice(0,-1)
  const [op,id,...rest]=args
@@ -510,42 +535,6 @@ export function work(db,s,team,who,role,context,fp,args,handler){
   if(result.step==='saved')handler.log(op,row,{plan:p.id,key,revision:result.revision})
   return result
  }
- const [,ticket,action,commit,summary,source,raw,stamp]=rest
- check(raw==null||action==='contract','invalid_interfaces')
- check(stamp==null||action==='commit','contract_mismatch')
- const digest=hash(options.files===undefined?args:[args,options.files])
- if(action==='handoff'&&t.handoff?.digest===digest&&t.handoff.actor===actor)return {step:'released',receipt:t.handoff.receipt}
- if(current.result&&t.claim?.digest===digest&&t.result.member===who&&t.claim?.actor===actor)return {step:'unchanged',receipt:t.result.receipt}
- if(action==='discard'){
-  check(ticket&&interruption(t,who)===ticket,'invalid_lease')
-  delete t.claim
-  return {step:'released',receipt:handler.log('build_discard',row,{plan:p.id,key})}
- }
- check(t.claim?.actor===actor&&t.claim.proof===hash(ticket)&&current.status==='busy','invalid_lease')
- if(t.claim.guard&&!release){
-  check(g,'workspace_required')
-  if(action==='commit'){
-   check(t.claim.guard.workspace===g.workspace&&t.claim.guard.instance===g.instance&&g.head===commit,'head_changed')
-  }else verify(t.claim.guard,binding(s,p,t,all,actor,g),true)
- }
- if(options.files!==undefined)check(t.kind!=='contract'&&['reserve','renew','checkpoint','commit'].includes(action),'invalid_scope_files')
- if(action==='reserve')return reserve(owners,t,fileKeys(options.files),true)
- if(options.files!==undefined)reserve(owners,t,fileKeys(options.files))
- if(action==='handoff'){
-  check(!t.claim.guard?.draft,'code_plan_changed')
-  checkpoint(t,summary)
-  const receipt=handler.log('build_handoff',row,{plan:p.id,key,attempt:t.attempt})
-  t.handoff={summary,actor,digest,receipt}
-  delete t.claim
-  return {step:'released',receipt}
- }
- if(action==='seal'){
-  check(t.claim.guard&&['front','back'].includes(t.kind)&&!t.claim.guard.draft&&/^[a-f0-9]{64}$/.test(source),'code_plan_changed')
-  t.claim.guard.draft=source
-  t.claim.syncAuth=hash([fp,epoch])
-  handler.log('build_seal',row,{plan:p.id,key,attempt:t.attempt})
-  return {step:'sealed',until:t.claim.until=Date.now()+300000}
- }
  const allowed=j=>{
    const c=j.claim
    if(!c?.guard?.draft||j.result||j.peer||!eligible(team,row,j.role).includes(c.member))return false
@@ -556,73 +545,118 @@ export function work(db,s,team,who,role,context,fp,args,handler){
    verify(c.guard,binding(s,p,j,all,c.actor,c.guard))
    return true
   }
- if(action==='sync'){
-  check(t.claim.guard?.draft&&g?.draft&&!changed(s,row,p)&&allowed(t),'stale_candidate')
-  const info=exchange(p,t,source,allowed,(op,details)=>handler.log(op,row,{plan:p.id,...details}))
-  t.claim.until=Date.now()+300000
-  return {step:'synced',...info}
+ const basis=()=>{
+  const state=stage(s,p,t,team,row,who)
+  if(state.status==='busy'&&t.claim.guard)verify(t.claim.guard,binding(s,p,t,all,actor,t.claim.guard),true)
+  const pair=rest[2]==='sync'&&link(p,t)
+  const peers=pair?[pair.front,pair.back].map(j=>[j.key,j.claim?.syncAuth,!!allowed(j)]):undefined
+  return hash([p.id,t,inputs(p,t),state.status,state.reason,peers,peers&&p.exchanges])
  }
- if(action==='unit'){
-  check(t.claim.guard?.draft&&g?.draft&&['passed','failed','blocked'].includes(summary)&&/^[a-f0-9]{64}$/.test(source)&&/^\d{1,6}\/\d{1,6}(?:\/(?:api|build|browser|environment)(?:\/[a-f0-9]{64})?)?$/.test(commit),'invalid_evidence')
-  const [a,b,layer,version]=commit.split('/')
-  if(version){
-   const pair=link(p,t)
-   check(pair,'stale_candidate')
-   const candidate=p.exchanges?.[hash([pair.stamp,pair.front.key,pair.back.key])]
-   check(candidate?.version===version&&!changed(s,row,p)&&allowed(t),'stale_candidate')
-   const checked=exchange(p,t,JSON.stringify({op:'read',stamp:pair.stamp,base:candidate.base}),allowed)
-   check(checked.version===version&&(summary!=='passed'||checked.status==='accepted'),'stale_candidate')
+ return recordUpdateOnce(storage,fp,actor,args,options,basis,()=>{
+  const [,ticket,action,commit,summary,source,raw,stamp]=rest
+  check(raw==null||action==='contract','invalid_interfaces')
+  check(stamp==null||action==='commit','contract_mismatch')
+  const digest=hash(options.files===undefined?args:[args,options.files])
+  if(action==='handoff'&&t.handoff?.digest===digest&&t.handoff.actor===actor)return {step:'released',receipt:t.handoff.receipt}
+  if(current.result&&t.claim?.digest===digest&&t.result.member===who&&t.claim?.actor===actor)return {step:'unchanged',receipt:t.result.receipt}
+  if(action==='discard'){
+   check(ticket&&interruption(t,who)===ticket,'invalid_lease')
+   delete t.claim
+   return {step:'released',receipt:handler.log('build_discard',row,{plan:p.id,key})}
   }
-  const passed=Number(a),failed=Number(b)
-  if(layer)check(layer==='environment'?summary==='blocked':layer==='api'?summary!=='passed'||t.kind==='back':t.kind==='front'&&(layer==='browser'||summary!=='passed'),'invalid_evidence')
-  check(summary==='blocked'||(summary==='passed'?passed>0&&!failed:failed>0),'invalid_evidence')
-  const ref=hash([source,passed,failed,summary,...(layer?[layer]:[]),...(version?[version]:[])])
-  if(t.claim.unit?.ref!==ref){
-   const receipt=handler.log('build_unit',row,{plan:p.id,key,attempt:t.attempt,result:summary,passed,failed,source,...(version?{version}:{}),...(layer?{layer}:{})})
-   t.claim.unit={ref,receipt}
+  check(t.claim?.actor===actor&&t.claim.proof===hash(ticket)&&current.status==='busy','invalid_lease')
+  if(t.claim.guard&&!release){
+   check(g,'workspace_required')
+   if(action==='commit'){
+    check(t.claim.guard.workspace===g.workspace&&t.claim.guard.instance===g.instance&&g.head===commit,'head_changed')
+   }else verify(t.claim.guard,binding(s,p,t,all,actor,g),true)
   }
-  return {step:'recorded',receipt:t.claim.unit.receipt}
- }
- if(action==='checkpoint')return checkpoint(t,summary)
- if(action==='renew')return {step:'renewed',until:t.claim.until=Date.now()+300000}
- if(action==='release'){delete t.claim;return {step:'released'}}
- check(clean(summary,6,240)&&clean(source,2,120),'answer_fields')
- let topic
- if(t.kind==='contract')check(action==='contract'&&commit==='-','invalid_contract')
- else{
-  // A live claim with the same dependency fingerprint may finish against
-  // its original compatible schema. New claims must always use the latest.
-  check((stamp??undefined)===contractStamp(p,t)||stamp&&stamp===t.claim.contractStamp&&t.claim.inputs===inputs(p,t),'contract_mismatch')
-  const sources=origins(s.book)
-  const git=state(s.book,route.repository,route.branch,sources)
-  check(action==='commit'&&validHead(commit)&&commit!==t.lastFailure?.commit&&commit!==t.previousCommit&&git.head===commit&&!git.deleted&&!git.mixed,'stale_head')
-  topic=git.tracked.find(r=>r.commit===commit&&r.path===source&&!git.pending.some(p=>p.topic===r.topic))?.topic
-  check(topic,'invalid_evidence')
- }
- const record={key,plan:p.id,kind:t.kind,route:t.route,inputs:inputs(p,t),member:who,summary,source,commit,topic,attempt:t.attempt}
- if(raw!=null)record.interfaces=interfaces(raw)
- if(stamp)record.contractStamp=stamp
- syncDocument(db,s,p,t,who,record)
- reserve(owners,t,t.kind==='contract'?contractKeys(record.interfaces??[]):fileKeys(JSON.stringify([source.split('#')[0]])))
- t.claim.published=s.workOrder=(s.workOrder??0)+1
- const receipt=handler.log('build_result',row,record)
- t.result={...record,receipt}
- if(t.priorContract){
-  const previous=t.priorContract
-  const safe=compatible(previous.interfaces,record.interfaces)
-  const clients=p.jobs.filter(j=>j.route!==t.route&&j.after.includes(t.key))
-  delete t.priorContract
-  if(safe)t.result.inputReceipt=previous.inputReceipt??previous.receipt
-  const delta=[{topic:'technical.contract',text:'上游契约变化，请核对依赖字段和兼容性',provider:t.route}]
-  const impacted=safe?[]:invalidateJobs(p,clients.map(j=>j.key),{revision:row.revision,delta})
-  const update=p.incremental
-  Object.assign(update,partition(p,[...new Set([...update.changed,...impacted])]))
-  const event={key:t.key,compatible:safe,impacted}
-  ;(update.contracts??=[]).push(event)
-  reviseScope(p,row,impacted,delta)
-  handler.log('contract_impact',row,{plan:p.id,...event})
- }
- t.claim.digest=digest
- t.claim.until=0
- return {step:'reported',receipt}
+  if(options.files!==undefined)check(t.kind!=='contract'&&['reserve','renew','checkpoint','commit'].includes(action),'invalid_scope_files')
+  if(action==='reserve')return reserve(owners,t,fileKeys(options.files),true)
+  if(options.files!==undefined)reserve(owners,t,fileKeys(options.files))
+  if(action==='handoff'){
+   check(!t.claim.guard?.draft,'code_plan_changed')
+   checkpoint(t,summary)
+   const receipt=handler.log('build_handoff',row,{plan:p.id,key,attempt:t.attempt})
+   t.handoff={summary,actor,digest,receipt}
+   delete t.claim
+   return {step:'released',receipt}
+  }
+  if(action==='seal'){
+   check(t.claim.guard&&['front','back'].includes(t.kind)&&!t.claim.guard.draft&&/^[a-f0-9]{64}$/.test(source),'code_plan_changed')
+   t.claim.guard.draft=source
+   t.claim.syncAuth=hash([fp,epoch])
+   handler.log('build_seal',row,{plan:p.id,key,attempt:t.attempt})
+   return {step:'sealed',until:t.claim.until=Date.now()+300000}
+  }
+  if(action==='sync'){
+   check(t.claim.guard?.draft&&g?.draft&&!changed(s,row,p)&&allowed(t),'stale_candidate')
+   const info=exchange(p,t,source,allowed,(op,details)=>handler.log(op,row,{plan:p.id,...details}))
+   t.claim.until=Date.now()+300000
+   return {step:'synced',...info}
+  }
+  if(action==='unit'){
+   check(t.claim.guard?.draft&&g?.draft&&['passed','failed','blocked'].includes(summary)&&/^[a-f0-9]{64}$/.test(source)&&/^\d{1,6}\/\d{1,6}(?:\/(?:api|build|browser|environment)(?:\/[a-f0-9]{64})?)?$/.test(commit),'invalid_evidence')
+   const [a,b,layer,version]=commit.split('/')
+   if(version){
+    const pair=link(p,t)
+    check(pair,'stale_candidate')
+    const candidate=p.exchanges?.[hash([pair.stamp,pair.front.key,pair.back.key])]
+    check(candidate?.version===version&&!changed(s,row,p)&&allowed(t),'stale_candidate')
+    const checked=exchange(p,t,JSON.stringify({op:'read',stamp:pair.stamp,base:candidate.base}),allowed)
+    check(checked.version===version&&(summary!=='passed'||checked.status==='accepted'),'stale_candidate')
+   }
+   const passed=Number(a),failed=Number(b)
+   if(layer)check(layer==='environment'?summary==='blocked':layer==='api'?summary!=='passed'||t.kind==='back':t.kind==='front'&&(layer==='browser'||summary!=='passed'),'invalid_evidence')
+   check(summary==='blocked'||(summary==='passed'?passed>0&&!failed:failed>0),'invalid_evidence')
+   const ref=hash([source,passed,failed,summary,...(layer?[layer]:[]),...(version?[version]:[])])
+   if(t.claim.unit?.ref!==ref){
+    const receipt=handler.log('build_unit',row,{plan:p.id,key,attempt:t.attempt,result:summary,passed,failed,source,...(version?{version}:{}),...(layer?{layer}:{})})
+    t.claim.unit={ref,receipt}
+   }
+   return {step:'recorded',receipt:t.claim.unit.receipt}
+  }
+  if(action==='checkpoint')return checkpoint(t,summary)
+  if(action==='renew')return {step:'renewed',until:t.claim.until=Date.now()+300000}
+  if(action==='release'){delete t.claim;return {step:'released'}}
+  check(clean(summary,6,240)&&clean(source,2,120),'answer_fields')
+  let topic
+  if(t.kind==='contract')check(action==='contract'&&commit==='-','invalid_contract')
+  else{
+   // A live claim with the same dependency fingerprint may finish against
+   // its original compatible schema. New claims must always use the latest.
+   check((stamp??undefined)===contractStamp(p,t)||stamp&&stamp===t.claim.contractStamp&&t.claim.inputs===inputs(p,t),'contract_mismatch')
+   const sources=origins(s.book)
+   const git=state(s.book,route.repository,route.branch,sources)
+   check(action==='commit'&&validHead(commit)&&commit!==t.lastFailure?.commit&&commit!==t.previousCommit&&git.head===commit&&!git.deleted&&!git.mixed,'stale_head')
+   topic=git.tracked.find(r=>r.commit===commit&&r.path===source&&!git.pending.some(p=>p.topic===r.topic))?.topic
+   check(topic,'invalid_evidence')
+  }
+  const record={key,plan:p.id,kind:t.kind,route:t.route,inputs:inputs(p,t),member:who,summary,source,commit,topic,attempt:t.attempt}
+  if(raw!=null)record.interfaces=interfaces(raw)
+  if(stamp)record.contractStamp=stamp
+  syncDocument(db,s,p,t,who,record)
+  reserve(owners,t,t.kind==='contract'?contractKeys(record.interfaces??[]):fileKeys(JSON.stringify([source.split('#')[0]])))
+  t.claim.published=s.workOrder=(s.workOrder??0)+1
+  const receipt=handler.log('build_result',row,record)
+  t.result={...record,receipt}
+  if(t.priorContract){
+   const previous=t.priorContract
+   const safe=compatible(previous.interfaces,record.interfaces)
+   const clients=p.jobs.filter(j=>j.route!==t.route&&j.after.includes(t.key))
+   delete t.priorContract
+   if(safe)t.result.inputReceipt=previous.inputReceipt??previous.receipt
+   const delta=[{topic:'technical.contract',text:'上游契约变化，请核对依赖字段和兼容性',provider:t.route}]
+   const impacted=safe?[]:invalidateJobs(p,clients.map(j=>j.key),{revision:row.revision,delta})
+   const update=p.incremental
+   Object.assign(update,partition(p,[...new Set([...update.changed,...impacted])]))
+   const event={key:t.key,compatible:safe,impacted}
+   ;(update.contracts??=[]).push(event)
+   reviseScope(p,row,impacted,delta)
+   handler.log('contract_impact',row,{plan:p.id,...event})
+  }
+  t.claim.digest=digest
+  t.claim.until=0
+  return {step:'reported',receipt}
+ })
 }

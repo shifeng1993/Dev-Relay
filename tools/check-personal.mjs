@@ -1,6 +1,9 @@
+import {mkdtempSync,rmSync,realpathSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {fileURLToPath} from 'node:url'
 // Use only disposable random credentials against a loopback stub. No user configuration.
 export async function checkPersonal(base){
-  const {join}=await import('node:path')
   const {writeFileSync,mkdirSync}=await import('node:fs')
   const {once}=await import('node:events')
   const {createServer}=await import('node:http')
@@ -18,6 +21,9 @@ export async function checkPersonal(base){
   assert.deepEqual(planVoice('说得不完整',marks).map(t=>t.text),['','',''])
   assert.equal(planVoice('请核对权限。调整字号。',[]).length,2)
   const keys=[secret(),secret()],models=['sandbox-A','sandbox-B'],observed=[]
+  let notifySent,notifyClosed
+  const sent=new Promise(resolve=>{notifySent=resolve})
+  const closed=new Promise(resolve=>{notifyClosed=resolve})
   const mock=createServer(async(req,res)=>{
     let body=''
     for await(const part of req)body+=part
@@ -32,6 +38,11 @@ export async function checkPersonal(base){
     }
     const i=models.indexOf(model)
     observed.push({i,ok:i>=0&&req.headers.authorization==='Bearer '+keys[i],text})
+    if(text==='in-flight'){
+      res.once('close',()=>notifyClosed())
+      notifySent()
+      return
+    }
     if(text==='slow')await delay(260)
     if(text==='busy')res.writeHead(429)
     const reply=text==='bad'?{role:'front',member:'forced'}:{role:i?'back':'front'}
@@ -96,12 +107,34 @@ export async function checkPersonal(base){
     assert.deepEqual(status().map(t=>t.member??t.state),['F','B','ready','ready','ready'])
     assert.equal(observed.length,4)
     assert(observed.every(t=>t.ok&&t.i===(t.text==='slow'?0:1)))
-    transact(root,scope,(_,s)=>{create(s,0,'removed');create(s,1,'logged-out')})
+    for(const queued of [false,true]){
+      if(queued){
+        configure(scope,'001',{model:models[0],token:keys[0]})
+        accounts(root,db=>db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(ids[1],people[1],Date.now()+60000))
+      }
+      const suffix=queued?'-queued':''
+      transact(root,scope,(_,s)=>{create(s,0,'removed'+suffix);create(s,1,'logged-out'+suffix)})
+      // Test both immediate revocation and the boundary after dequeue.
+      if(queued)await new Promise(resolve=>setImmediate(resolve))
+      configure(scope,'001',{remove:true})
+      accounts(root,db=>db.prepare('DELETE FROM sessions WHERE fingerprint=?').run(ids[1]))
+      await until(()=>!status().some(n=>n.state==='routing'))
+      assert.equal(observed.length,4,JSON.stringify(observed.map(v=>v.text)))
+      assert.deepEqual(status().slice(-2).map(n=>n.state),['ready','ready'])
+      assert.equal(profile(scope,'001').selected,null)
+    }
+    // A dispatched request cannot be unsent. Cancel the waiting transport
+    // on revocation and leave the point with the product owner.
+    configure(scope,'001',{model:models[0],token:keys[0]})
+    transact(root,scope,(_,s)=>create(s,0,'in-flight'))
+    const timeout=AbortSignal.timeout(4000)
+    const deadline=new Promise((_,reject)=>timeout.addEventListener('abort',()=>reject(Error('cancellation_timeout'))))
+    await Promise.race([sent,deadline])
     configure(scope,'001',{remove:true})
-    accounts(root,db=>db.prepare('DELETE FROM sessions WHERE fingerprint=?').run(ids[1]))
-    await until(()=>!status().some(n=>n.state==='routing'))
-    assert.equal(observed.length,4)
-    assert.equal(profile(scope,'001').selected,null)
+    worker.recheck()
+    await Promise.race([closed,deadline])
+    assert.equal(status().at(-1).state,'ready')
+    assert.equal(observed.filter(v=>v.text==='in-flight').length,1)
     const stored=transact(root,scope,(_,s)=>JSON.stringify(s))
     assert(keys.every(k=>!stored.includes(k)))
     console.log('PASS · 语音拆分、双工号独立模型与凭据、慢请求并行、恢复、限流与撤销（仅本地模拟接口）')
@@ -110,4 +143,9 @@ export async function checkPersonal(base){
     if(prev===undefined)delete process.env.PATROL_MODEL_CATALOG
     else process.env.PATROL_MODEL_CATALOG=prev
   }
+}
+
+if(process.argv[1]&&realpathSync(process.argv[1])===fileURLToPath(import.meta.url)){
+  const base=mkdtempSync(join(tmpdir(),'巡检 Agent 个人配置 '))
+  try{await checkPersonal(base)}finally{rmSync(base,{recursive:true,force:true})}
 }

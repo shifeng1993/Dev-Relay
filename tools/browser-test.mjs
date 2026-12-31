@@ -34,6 +34,9 @@ async function launch() {
       if (chromium) break
     } catch {}
   }
+  if (!chromium) {
+    try { chromium = createRequire(import.meta.url)('../web/node_modules/playwright-core').chromium } catch {}
+  }
   requireCondition(chromium, 'browser_unavailable')
   const executablePath =
     process.env.CHROME_PATH ||

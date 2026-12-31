@@ -16,6 +16,8 @@ import {join} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import {setTimeout as delay} from 'node:timers/promises'
 import {createInterface} from 'node:readline'
+import {request as httpRequest} from 'node:http'
+import {request as httpsRequest} from 'node:https'
 const instance=randomUUID()
 const restricted=process.env.PATROL_RECOVER_ONLY==='1'
 let offered
@@ -119,20 +121,59 @@ function retryable(msg){
 }
 const transportErrors=new Set(['ECONNRESET','ECONNREFUSED','EPIPE','ETIMEDOUT','ENETUNREACH','EHOSTUNREACH',
  'EAI_AGAIN','UND_ERR_SOCKET','UND_ERR_CONNECT_TIMEOUT','UND_ERR_HEADERS_TIMEOUT','UND_ERR_BODY_TIMEOUT'])
+// A shared idle fetch socket can be half-closed after a build or Hub restart.
+// A write gets a new socket even if the previous request was a pooled read.
+function sendWrite(url,headers,body,signal){
+ const request=url.protocol==='https:'?httpsRequest:httpRequest
+ return new Promise((resolve,reject)=>{
+  const req=request(url,{method:'POST',agent:false,headers:{...headers,connection:'close',
+   'content-length':Buffer.byteLength(body)},signal},async res=>{
+   try{
+    const status=res.statusCode
+    if(status!==200&&status!==400){res.resume();resolve({status});return}
+    const chunks=[]
+    for await(const chunk of res)chunks.push(chunk)
+    const data=JSON.parse(Buffer.concat(chunks).toString('utf8'))
+    resolve({status,data})
+   }catch(e){reject(e)}
+  })
+  req.on('error',reject)
+  req.end(body)
+ })
+}
 async function forward(msg){
  const url=new URL(process.env.PATROL_MCP_URL)
  const key=process.env.PATROL_MCP_KEY
  if(!['https:','http:'].includes(url.protocol)||url.username||url.password||url.search||url.hash||url.pathname!=='/mcp'||!key)fail('connection_required')
  const read=retryable(msg)
+ const {name,arguments:args}=msg.method==='tools/call'?msg.params??{}:{}
+ const update=name==='patrol_build_update'&&args?.ticket&&args.action
+ const generated=update&&args.requestId===undefined
+ if(generated)msg={...msg,params:{...msg.params,arguments:{...args,requestId:randomUUID()}}}
+ const protectedWrite=!!(update||name==='patrol_build_take'&&args?.requestId)
+ const headers={'content-type':'application/json',authorization:'Bearer '+key}
  const body=JSON.stringify(msg)
  const signal=AbortSignal.timeout(30000)
  const waits=[100,250,600,1200,2000]
  for(let attempt=0;;attempt++){
   let fault
   try{
-   const res=await fetch(url,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+key,
-     ...(attempt?{connection:'close'}:{})},body,redirect:'error',signal})
-   if(res.ok||res.status===400)return await res.json()
+   const res=read?await fetch(url,{method:'POST',headers,body,redirect:'error',signal})
+    :await sendWrite(url,headers,body,signal)
+   if(res.status===200||res.status===400){
+    const out=read?await res.json():res.data
+    if(!read&&(out?.jsonrpc!=='2.0'||out.id!==msg.id||(!out.result&&!out.error)))throw new SyntaxError('invalid_response')
+    // Older Hubs explicitly reject the extra field before executing. Only
+    // on that definitive first response can we send one legacy write.
+    if(generated&&!attempt&&out.error?.code===-32602&&
+       /^参数不匹配，允许字段为 /.test(out.error.message)&&!out.error.message.includes('requestId')){
+     const legacy={...msg,params:{...msg.params,arguments:args}}
+     const result=await sendWrite(url,headers,JSON.stringify(legacy),signal).catch(()=>fail('hub_write_uncertain'))
+     if(!result.data||result.data.id!==msg.id)fail('hub_write_uncertain')
+     return result.data
+    }
+    return out
+   }
    await res.body?.cancel()
    if(res.status===401||res.status===403)fail('hub_unauthorized')
    if(![502,503,504].includes(res.status))fail('hub_unavailable')
@@ -141,14 +182,15 @@ async function forward(msg){
    if(signal.aborted)fail(read?'hub_timeout':'hub_write_uncertain')
    const code=e.cause?.code??e.code
    if(!transportErrors.has(code)){
-    if(e instanceof TypeError||e instanceof SyntaxError)fail(read?'hub_invalid_response':'hub_write_uncertain')
-    throw e
+    if(e instanceof TypeError||e instanceof SyntaxError){
+     if(read)fail('hub_invalid_response')
+    }else throw e
    }
    fault=code==='ECONNREFUSED'?'hub_offline':code==='ECONNRESET'||code==='UND_ERR_SOCKET'?'hub_reset':'hub_network'
   }
-  if(!read)fail('hub_write_uncertain')
-  if(attempt>=waits.length)fail(fault)
-  await delay(waits[attempt],undefined,{signal}).catch(()=>fail('hub_timeout'))
+  if(!read&&!protectedWrite)fail('hub_write_uncertain')
+  if(attempt>=waits.length)fail(read?fault:'hub_write_uncertain')
+  await delay(waits[attempt],undefined,{signal}).catch(()=>fail(read?'hub_timeout':'hub_write_uncertain'))
  }
 }
 const call=(id,name,args)=>forward({jsonrpc:'2.0',id,method:'tools/call',params:{name:'patrol_'+name,arguments:args}})

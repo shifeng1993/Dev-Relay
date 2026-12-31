@@ -31,7 +31,7 @@ hub += ['patrol-hub.service','pilot/live/remote.mjs','pilot/live/routing.mjs','p
         'pilot/flow-impact.example.json']
 hub += ['pilot/live/'+n for n in ['designs.mjs','semantic.mjs','semantic-worker.mjs']]
 hub += ['pilot/live/vendor/bge/'+n for n in ['runtime.mjs','model_quantized.onnx','vocab.txt','BGE-LICENSE','ORT-LICENSE','ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm','NOTICE.md']]
-name = 'Patrol-Hub-v5.19.0-rc.1'
+name = 'Patrol-Hub-v5.19.1-rc.1'
 # Keep ZIP names portable across extractors with different locale settings.
 for path in [name, *shared, *hub]:
     if not path.isascii():
