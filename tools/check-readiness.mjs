@@ -65,4 +65,33 @@ await trial(async ({call, restart, ids}) => {
   await front('改为支持十秒轮询')
   assert.equal((await view()).guide.step,'confirm_prd')
   console.log('PASS · 同一主题两名研发答复不一致时双方候选均不可确认，一致时解除阻塞')
+
+ // Two requests in one role must never make a pasted reminder take the first
+ // unrelated item. Reopening the chat can recover only this user's receipt.
+ {
+   const id='REQ-1',role='back'
+   const ask=async(topic,question)=>call('product','consult',{id,role,member:ids.back,topic,page:'-',question,
+     stamp:(await call('product','next',{focus:id})).stamp})
+   await ask('technical.first','第一个接口是否可用？')
+   await ask('technical.second','第二个接口是否可用？')
+   const tasks=(await call(role,'tasks')).items.filter(t=>t.id===id&&t.topic!=='technical.refresh')
+   const view=await call(role,'today',{requirementId:id})
+   assert.equal(view.action?.tool,'patrol_take')
+   assert.equal(view.action.args.key,view.focus.task.key)
+   const args={...view.action.args,key:tasks[1].key}
+   const a=await call(role,'take',args)
+   assert.equal(a.task.key,tasks[1].key)
+   await assert.rejects(call(role,'take',{...args,key:tasks[0].key}))
+   await restart()
+   const reopened=await call(role,'today')
+   assert.equal(reopened.items.filter(t=>tasks.some(q=>q.key===t.key)).length,2)
+   assert.equal(reopened.action.args.key,a.task.key)
+   assert(!JSON.stringify(reopened).includes(a.ticket))
+   const recovered=await call(role,'take',reopened.action.args)
+   assert.equal(recovered.ticket,a.ticket)
+   await call(role,'release',{key:a.task.key,ticket:a.ticket})
+   await assert.rejects(call(role,'take',reopened.action.args))
+   assert.equal((await call(role,'tasks')).items.find(t=>t.key===a.task.key).state,'pending')
+   console.log('PASS · 只领指定澄清点，重开后接续，释放后旧指令不会误领其他待办')
+ }
 })

@@ -1,6 +1,8 @@
 // Local, static evidence only. Never import or execute application code during search.
 import {posix} from 'node:path'
-import {workspaceInputs,discover} from './workspace.mjs'
+import {indexFiles,discover} from './workspace.mjs'
+
+import {scanComponentFile,bindings,patterns,pascal,packageName} from './component-evidence.mjs'
 
 const groups=[
  ['查询','筛选','搜索','检索','过滤','search','filter','query'],
@@ -24,48 +26,71 @@ function tokens(value){
 }
 const distinct=(items,n=12)=>[...new Set(items)].slice(0,n)
 const uiPackage=/^(?:antd|element-plus|element-ui|@ant-design|ant-design-vue|@mui|@arco-design|naive-ui|vuetify|@headlessui|@radix-ui)(?:\/|$)/
-const attrs=raw=>{
- const props=[],events=[]
- raw=raw.replace(/=\s*(?:"[^"]*"|'[^']*'|\{(?:[^{}]|\{[^{}]*\})*\})/g,' ').replace(/\/$/,'')
- for(const m of raw.matchAll(/(?:^|\s)((?:v-on:|v-bind:|v-model:|[:@])?[\w.-]+)(?=\s*=|\s|$)/g)){
-  const key=m[1].replace(/^:|^v-bind:/,'')
-  if(/^@|^on[A-Z]|^v-on:/.test(key))events.push(key)
-  else if(/^v-model/.test(key)){
-   const prop=key.split(':')[1]||'modelValue'
-   props.push(prop);events.push('update:'+prop)
-  }
-  else if(!['key','ref','class','className','style'].includes(key)&&!key.startsWith('v-'))props.push(key)
- }
- return {props:distinct(props),events:distinct(events)}
+function librarySlot(c,vue){
+ if(!packageName(c.source)||c.path||!c.uses.length||!/^[$A-Z_][\w$]*$|^default$/.test(c.exported))return
+ const names=new Set([c.exported,...c.uses.map(e=>pascal(e.tag.split('.').at(-1)))])
+ const slot=['Button','Tag','Input'].find(type=>[...names].some(n=>n===type||n.endsWith(type)&&/^[A-Z][A-Za-z0-9]{0,10}$/.test(n.slice(0,-type.length))))?.toLowerCase()
+ if(!slot||[...names].some(n=>/delete|remove|upload|download|export|submit|save|permission|auth|logout|payment|password/i.test(n)))return
+ // A binding name alone is insufficient for an unknown library.
+ const known=(vue?['ant-design-vue','element-plus']:['antd']).includes(c.source)
+ const sample=c.uses.find(e=>{
+  if(e.resolution==='plugin-match')return false
+  if(slot==='input')return vue?e.events.some(k=>['update:value','update:modelValue'].includes(k)):e.props.includes('value')&&e.events.includes('onChange')
+  return e.slots.includes(vue?'default':'children')&&(slot==='tag'||e.events.includes(vue?'@click':'onClick'))
+ })
+ if(!sample&&!known)return
+ const model=vue&&slot==='input'?(sample?.events.includes('update:modelValue')||c.source==='element-plus'?'modelValue':'value'):undefined
+ return {slot,model,sample:sample??c.uses[0]}
 }
-function refs(text){
- const map=new Map()
- for(const m of text.matchAll(/\bimport\s+(?!type\b)([^;'"()]{1,800}?)\s+from\s*['"]([@~\w./-]{1,200})['"]/g)){
-  const src=m[2], head=m[1].trim().match(/^([A-Z][\w$]*)\b/)
-  if(head)map.set(head[1],{src,exported:'default'})
-  for(const entry of m[1].match(/\{([^}]*)\}/)?.[1].split(',')??[]){
-   const [exported,alias]=entry.trim().split(/\s+as\s+/)
-   if(/^[A-Z][\w$]*$/.test(alias||exported))map.set(alias||exported,{src,exported})
-  }
- }
- return map
-}
-const pascal=s=>s.split('-').map(p=>p.charAt(0).toUpperCase()+p.slice(1)).join('')
 function componentName(file){
  const base=posix.basename(file).split('.')[0]
  return pascal(base==='index'?posix.basename(posix.dirname(file)):base)
 }
-function resolveFile(files,dir,file,src,vue){
+function resolveFile(files,t,file,src){
+ const dir=t.dir,vue=t.kind==='vue3'
  const base=src.startsWith('.')?posix.join(posix.dirname(file),src):src.startsWith('@/')?posix.join(dir,'src',src.slice(2)):null
  if(!base||base.startsWith('../'))return
  for(const ext of ['','.vue','.tsx','.jsx','.ts','.js','/index.vue','/index.tsx','/index.jsx','/index.ts','/index.js']){
-  if((vue||!(base+ext).endsWith('.vue'))&&Object.hasOwn(files,base+ext))return base+ext
+  if((vue||!(base+ext).endsWith('.vue'))&&Object.hasOwn(files,base+ext)&&sourceFile(base+ext,t))return base+ext
+ }
+}
+// In a nested SPA only inherit UI installation evidence from ancestor entry points.
+function hostEntry(file,t){
+ if(t.kind!=='vue3'||t.dir==='.')return false
+ for(let dir=posix.dirname(t.dir);;dir=posix.dirname(dir)){
+  const relative=posix.relative(dir,file)
+  if(/^(?:src\/)?(?:main|bootstrap)\.[cm]?[jt]s$/.test(relative))return true
+  if(dir==='.'||dir===posix.dirname(dir))return false
  }
 }
 function sourceFile(file,t){
  return (t.dir==='.'||file.startsWith(t.dir+'/'))&&!t.exclude?.some(d=>file.startsWith(d+'/'))&&
   !/(^|\/)(tests?|__tests__|fixtures?|stories|mocks?|vendor|generated|e2e|scripts?)\/|\.(spec|test|stories)\./i.test(file)&&
-  (/\.(?:[jt]sx?|less|css|scss)$/.test(file)||t.kind==='vue3'&&file.endsWith('.vue'))
+  (/\.(?:[cm]?[jt]sx?|mdx?|less|css|scss)$/.test(file)||t.kind==='vue3'&&file.endsWith('.vue'))
+}
+// Keep only pointers to matching headings or already-authorized Hub search results.
+function referenceMatcher(components){
+ const names=new Map()
+ for(const c of components){
+  for(const name of [c.name,c.exported,...c.aliases]){
+   const key=pascal(name.split('.').at(-1))
+   if(key.length<3||key==='default')continue
+   names.set(key,names.has(key)&&names.get(key)!==c?null:c)
+  }
+ }
+ return (text,ref)=>{
+  for(const token of text.match(/[a-zA-Z][\w-]*/g)??[]){
+   const c=names.get(pascal(token))
+   if(!c)continue
+   const docs=c.docs??=[]
+   if(docs.length<5&&!docs.some(d=>ref.file?d.file===ref.file:d.reference===ref.reference))docs.push(ref)
+  }
+ }
+}
+export function linkReferences(reuse,refs){
+ if(!reuse.components||!Array.isArray(refs))return
+ const link=referenceMatcher(reuse.components)
+ refs.forEach((r,i)=>link([r.topic,r.source,r.summary,r.excerpt].join(' '),{reference:i+1}))
 }
 export function componentIndex(files,t,query=''){
  const vue=t.kind==='vue3'
@@ -81,12 +106,24 @@ export function componentIndex(files,t,query=''){
   return {score,hits:distinct(hits,6)}
  }
  const entry=(name,source,exported,path)=>{
-  const key=path&&exported==='default'?path:[path||source,exported,name].join('#')
+  const key=[path||source,exported].join('#')
   if(!catalog.has(key))catalog.set(key,{name,source,exported,path,uses:[],declared:[]})
   return catalog.get(key)
  }
- for(const [file,bytes] of Object.entries(files)){
-  if(!sourceFile(file,t)||bytes.length>1024*1024)continue
+ const modules=new Map(),skipped=[],documents=[]
+ for(const file of Object.keys(files)){
+  if(hostEntry(file,t)){
+   const content=files[file]
+   if(content.length<=1024*1024){
+    const m=scanComponentFile(file,content.toString())
+    modules.set(file,{...m,uses:[],globals:[]})
+   }
+   continue
+  }
+  if(!sourceFile(file,t))continue
+  if(/\.mdx?$/i.test(file)){documents.push(file);continue}
+  const bytes=files[file]
+  if(bytes.length>1024*1024)continue
   if(/\.(less|css|scss)$/.test(file)){
    for(const m of bytes.toString().matchAll(/(--[\w-]*(?:color|radius|space|font|primary)[\w-]*)\s*:\s*([^;{}\n]+)/gi)){
     if(styles.size<20)styles.add(m[1])
@@ -96,12 +133,13 @@ export function componentIndex(files,t,query=''){
    }
    continue
   }
-  if(!(/\.[jt]sx?$/.test(file)||vue&&file.endsWith('.vue')))continue
-  const text=bytes.toString().replace(/<!--[\s\S]*?-->|\/\*[\s\S]*?\*\//g,s=>s.replace(/[^\n]/g,' ')).replace(/^[ \t]*\/\/.*$/gm,'')
-  if(!/[<][a-zA-Z]/.test(text))continue
+  if(!(/\.[cm]?[jt]sx?$/.test(file)||vue&&file.endsWith('.vue')))continue
+  const text=bytes.toString()
   if(vue&&/\.[jt]sx$/.test(file)&&!/(?:from\s+['"]vue['"]|jsxImportSource\s+vue)/.test(text))continue
   if(vue&&/from\s+['"]react['"]/.test(text)||!vue&&/from\s+['"]vue['"]/.test(text))continue
-  const imports=refs(text)
+  const mod=scanComponentFile(file,text)
+  if(mod.incomplete&&skipped.length<10)skipped.push(file)
+  if(mod.uses.length||mod.exports.size||mod.stars.length||mod.globals.length||mod.plugins.length||mod.css.length)modules.set(file,mod)
   const component=/(^|\/)(components?|widgets|ui|shared|controls|packages)\//i.test(file)
   if(component&&/\.(?:vue|jsx?|tsx)$/.test(file)){
    const name=componentName(file)
@@ -119,18 +157,27 @@ export function componentIndex(files,t,query=''){
   const page={file,usage:[],...match(file+' '+text.slice(0,32000).replace(/<script[^>]*>[\s\S]*?<\/script>/gi,'').replace(/\bimport[^;'\n]*['"][^'"]*['"]/g,''))}
   if(component)wrappers.set(file,page)
   else if(page.score&&(/\.(?:vue|[jt]sx)$/.test(file)||/<[A-Z]/.test(text)))pages.push(page)
-  let last=0,line=1
-  for(const m of text.matchAll(/<([A-Z][\w.]*|[a-z]\w*-[\w-]+)\b((?:[^>"'=]|=>|=(?!>)|"[^"]{0,300}"|'[^']{0,300}'){0,1200})>/g)){
-   if(m[1].includes('-')&&(!vue||/^router-|^transition-|^keep-alive/.test(m[1])))continue
-   const name=m[1].includes('-')?pascal(m[1]):m[1]
-   const ref=imports.get(name.split('.')[0])
-   if(!ref&&(!vue||/^(?:T|K|V|Record|Promise|Partial|Map|Array|Set|Teleport|KeepAlive|Transition|Suspense)$/.test(name)))continue
-   if(!vue&&ref?.src.endsWith('.vue'))continue
-   const path=ref&&resolveFile(files,t.dir,file,ref.src,vue)
-   const item=entry(name,ref?.src??'global',ref?.exported??name,path)
-   if(ref&&uiPackage.test(ref.src))libraries.add(ref.src.split('/').slice(0,ref.src.startsWith('@')?2:1).join('/'))
-   line+=text.slice(last,m.index).split('\n').length-1;last=m.index
-   if(item.uses.length<500)item.uses.push({file,line,tag:m[1],source:ref?.src??'global',...attrs(m[2]),score:page.score,component})
+  mod.page=page
+  mod.component=component
+ }
+ const links=bindings(modules,(file,src)=>resolveFile(files,t,file,src))
+ const registrations=vue?links.registrations:[]
+ for(const r of registrations)libraries.add(packageName(r.library))
+ const plugins=registrations.filter(r=>!r.options&&/^(?:default|[A-Z][\w$]*)$/.test(r.exported))
+  .filter((r,i,all)=>all.findIndex(other=>other.library===r.library&&other.exported===r.exported)===i)
+  .map(({library,exported})=>({library,exported,css:[...(links.css.get(packageName(library))??[])]}))
+ for(const [file,{page,component,uses}] of modules){
+  for(const use of uses){
+   if(use.tag.includes('-')&&(!vue||/^router-|^transition-|^keep-alive/.test(use.tag)))continue
+   const name=pascal(use.tag)
+   const ref=links.lookup(file,name)
+   if(!ref&&(!vue||/^(?:Teleport|KeepAlive|Transition|Suspense|RouterView|RouterLink)$/.test(name)))continue
+   const source=ref?.src??'global'
+   const item=entry(name,source,ref?.exported??name,ref?.path)
+   const lib=ref&&!ref.path&&packageName(source)
+   if(lib)libraries.add(lib)
+   item.uses.push({...use,file,source,score:page.score,component,
+    resolution:!ref?'unresolved':links.globals.get(name)===ref?'registered':'import'})
    page.usage.push(name)
   }
  }
@@ -139,45 +186,93 @@ export function componentIndex(files,t,query=''){
  for(const c of catalog.values())if(c.path&&c.exported==='default'){
   definitions.set(c.name,definitions.has(c.name)?null:c)
  }
- for(const [key,c] of catalog)if(c.source==='global'&&definitions.get(c.name)){
+ for(const [key,c] of catalog)if(c.source==='global'&&!links.globals.has(c.name)&&definitions.get(c.name)){
   const def=definitions.get(c.name)
-  def.uses.push(...c.uses)
+  for(const use of c.uses)def.uses.push({...use,resolution:'local-match'})
   def.inferred=true
   catalog.delete(key)
  }
- const candidates=[],slots=[],builtins={}
+ for(const [key,c] of catalog)if(c.source==='global'&&!links.globals.has(c.name)&&!definitions.has(c.name)){
+  const ref=links.observed.get(c.name)
+  const def=ref&&catalog.get([ref.src,ref.exported].join('#'))
+  if(!def)continue
+  for(const use of c.uses)def.uses.push({...use,source:def.source,resolution:'plugin-match'})
+  def.inferred=true
+  catalog.delete(key)
+ }
+ const example=({file,line,tag,source,props,events,slots,resolution})=>({
+  file,line,tag,source,props,events,slots,resolution,
+  with:distinct(modules.get(file).page.usage.filter(n=>n!==pascal(tag)),6)
+ })
+ const candidates=[],slots=[],families=new Map()
  for(const c of catalog.values()){
-  // Restrict automatic imports to known export names with observed use.
-  const byLib=vue?{'ant-design-vue':['Button','Tag','Input'],'element-plus':['ElButton','ElTag','ElInput']}:{antd:['Button','Tag','Input']}
-  if(Object.hasOwn(byLib,c.source)&&byLib[c.source].includes(c.exported)){
-   const slot=c.exported.replace(/^El/,'').toLowerCase()
-   builtins[slot]={library:c.source,exported:c.exported}
+  if(c.source==='global'){
+   for(const {tag} of c.uses){
+    const prefix=tag.includes('-')?tag.split('-')[0]:tag.match(/^[A-Z]+(?=[A-Z][a-z])|^[A-Z][a-z]+(?=[A-Z])/)?.[0]?.toLowerCase()
+    if(!prefix)continue
+    if(!families.has(prefix))families.set(prefix,new Set())
+    families.get(prefix).add(tag)
+   }
   }
   const examples=c.uses.sort((a,b)=>b.score-a.score||Number(a.component)-Number(b.component))
   const props=distinct([...c.declared,...examples.flatMap(e=>e.props)])
   const events=distinct(examples.flatMap(e=>e.events))
   const wrapper=wrappers.get(c.path)
   const wraps=distinct(wrapper?.usage??[],8)
-  const direct=match([c.name,c.exported,c.path,...props,...events].join(' '))
+  const aliases=distinct(examples.map(e=>e.tag),32)
+  const direct=match([c.name,c.exported,c.path,c.source,...aliases,...props,...events].join(' '))
   const nested=match(wraps.join(' '))
   const evidence=examples.filter(e=>!e.component)
   const context=evidence[0]?.score??0
   const uses=new Set(examples.map(e=>e.file)).size
   const score=direct.score*3+Math.min(20,examples[0]?.score||0)+Math.min(4,uses)+(c.path?4:0)-(uiPackage.test(c.source)?3:0)
-  if(c.slot&&c.path&&uses)slots.push({slot:c.slot,path:c.path,score:score+context})
+  if(c.slot&&c.path&&uses)slots.push({slot:c.slot,path:c.path,sample:examples[0],score:score+context})
+  const global=c.source==='global'
+  const control=(!global||plugins.length&&plugins.length<=4&&!links.globals.has(c.name)&&!definitions.has(c.name))&&librarySlot(c,vue)
+  if(control){
+   const css=links.css.get(packageName(c.source))
+   const path=global?{global:c.name,tag:control.sample.tag,plugins,model:control.model}:
+    {library:c.source,exported:c.exported,model:control.model,css:css?[...css]:undefined}
+   slots.push({slot:control.slot,sample:control.sample,path,score:score+context})
+  }
   if(needs.size&&!direct.score&&!nested.score&&!context&&!wrapper?.score)continue
-  candidates.push({name:c.name,path:c.path,source:c.source,exported:c.exported,slot:c.slot,props,events,uses,wraps,inferred:c.inferred,
+  candidates.push({name:c.name,registrations:global?registrations.map((_,i)=>i+1):undefined,aliases:aliases.slice(0,6),path:c.path,source:c.source,exported:c.exported,slot:c.slot||control?.slot,examples,props,events,uses,wraps,inferred:c.inferred,
    matched:distinct([...direct.hits,...nested.hits,...(wrapper?.hits??[])]),
    score:score+Math.min(14,nested.score*2)+Math.min(8,wrapper?.score??0)+(evidence.length?4:0),
-   examples:examples.slice(0,3).map(({file,line,tag,source,props,events})=>({file,line,tag,source,props,events}))})
+  })
  }
  candidates.sort((a,b)=>b.score-a.score||b.uses-a.uses||a.name.localeCompare(b.name))
- const reusable={}
- for(const c of slots.sort((a,b)=>b.score-a.score))if(!reusable[c.slot])reusable[c.slot]=c.path
- for(const [slot,ref] of Object.entries(builtins))reusable[slot]??=ref
+ const reusable={},evidence={}
+ const local=c=>Number(typeof c.path==='string')
+ for(const c of slots.sort((a,b)=>local(b)-local(a)||b.score-a.score))if(!reusable[c.slot]){
+  reusable[c.slot]=c.path
+  evidence[c.slot]=example(c.sample)
+ }
+ const components=candidates.slice(0,16).map(({examples,...info})=>{
+  const seen=new Set(),samples=[]
+  for(const e of examples){
+   if(seen.has(e.file))continue
+   seen.add(e.file)
+   samples.push(example(e))
+   if(samples.length===3)break
+  }
+  return {...info,patterns:patterns(examples),examples:samples}
+ })
+ const link=referenceMatcher(components)
+ for(const file of documents){
+  const raw=files[file]
+  if(raw.length>1024*1024)continue
+  let fenced=false,line=0
+  for(const text of raw.toString().split('\n')){
+   line++
+   if(/^\s*(?:```|~~~)/.test(text))fenced=!fenced
+   if(!fenced&&/^#{1,6}\s/.test(text))link(text.slice(0,240),{file,line})
+  }
+ }
+ const globalFamilies=[...families].map(([prefix,tags])=>({prefix,tags:[...tags].sort().slice(0,20),count:tags.size})).sort((a,b)=>b.count-a.count).slice(0,12)
  const theme={primary:colors.size===1?[...colors][0]:undefined,radius:radii.size===1?[...radii][0]:undefined}
- return {framework:t.kind,dir:t.dir,theme,libraries:[...libraries],themeTokens:[...styles],reusable,
-  components:candidates.slice(0,16),pages:pages.sort((a,b)=>b.score-a.score).slice(0,6).map(p=>({file:p.file,matched:p.hits,components:distinct(p.usage)}))}
+ return {framework:t.kind,dir:t.dir,theme,globalFamilies,registrations,plugins:vue?links.plugins:[],skipped,libraries:[...libraries],themeTokens:[...styles],reusable,
+  components,evidence,pages:pages.sort((a,b)=>b.score-a.score).slice(0,6).map(p=>({file:p.file,matched:p.hits,components:distinct(p.usage)}))}
 }
 export function recommendations(git,query,id){
  const report=discover(git)
@@ -186,5 +281,10 @@ export function recommendations(git,query,id){
  const targets=selected?[selected]:all.filter((t,i)=>all.findIndex(a=>a.kind===t.kind&&a.dir===t.dir)===i)
  if(id&&!selected)throw Error('unknown_target')
  if(targets.length!==1)return {status:targets.length?'needs_choice':'unrecognized',targets:targets.map(({id,dir,kind})=>({id,dir,kind}))}
- return {status:'ready',...componentIndex(workspaceInputs(git,true,f=>sourceFile(f,targets[0])).snapshot,targets[0],query)}
+ const stats={},files=Object.create(null)
+ for(const row of indexFiles(git,stats,f=>sourceFile(f,targets[0])||hostEntry(f,targets[0]),1024*1024)){
+  // Lazy reads keep multi-app repositories out of a single source snapshot.
+  Object.defineProperty(files,row.file,{enumerable:true,get:row.load})
+ }
+ return {status:'ready',stats,...componentIndex(files,targets[0],query)}
 }

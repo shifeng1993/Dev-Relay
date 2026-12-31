@@ -381,6 +381,9 @@ function Research({ agent: a, prefs: p, run, busy, dirtyRef }) {
 }
 
 function DingSettings({ prefs: p, run, busy }) {
+  if (p.group && !p.canDing) {
+    return <Alert type="success" showIcon message="项目群已接入钉钉" description="将群消息最后一行复制到 Agent，即可查看自己的待办。" />
+  }
   if (!p.canDing) return <Alert type="info" showIcon message="此版本尚未配置你的钉钉机器人。" />
   const disabled = !!busy
   return (
@@ -392,8 +395,8 @@ function DingSettings({ prefs: p, run, busy }) {
       <Form.Item
         name="ding"
         valuePropName="checked"
-        label="开启钉钉通知"
-        extra="只发送项目、版本和待办数量。"
+        label={p.group ? "另开个人通知" : "开启钉钉通知"}
+        extra="只发送项目、版本、待办摘要和接续短码。"
       >
         <Switch disabled={disabled} />
       </Form.Item>

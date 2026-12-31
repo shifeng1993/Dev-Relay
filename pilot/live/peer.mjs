@@ -1,3 +1,4 @@
+import {dependency} from './interfaces.mjs'
 // Questions live on the originating implementation, inside the same transaction
 // as its claim. Only the matched Git contexts get question and answer text.
 import {check,hash,secret} from './common.mjs'
@@ -25,9 +26,9 @@ function basis(s,p,row,all,a,b){
  const tracked=t=>{
   const r=routeOf(all,t)
   const v=s.book.gitTracks?.[trackKey(r.repository,r.branch)]
-  return [t.key,t.attempt,t.after.map(k=>p.jobs.find(j=>j.key===k)?.result?.receipt),v?.head,v?.deleted,v?.gap]
+  return [t.key,t.attempt,t.after.map(k=>dependency(p,k)),v?.head,v?.deleted,v?.gap]
  }
- return hash([row.confirmed,tracked(a),tracked(b),p.designs])
+ return hash([p.origin??row.confirmed,tracked(a),tracked(b),p.designs])
 }
 export function validReply(s,p,row,all,team,a,q){
  const b=p.jobs.find(j=>j.key===q.target)
@@ -71,7 +72,7 @@ export function peerAsk(s,p,row,all,team,t,who,actor,current,rest,handler){
  check(choice.length===1,choice.length?'peer_ambiguous':'peer_unassigned')
  const b=choice[0],to=recipient(p,row,team,b)
  const q={number:secret().slice(0,22),topic,question,from:who,to,target:b.key,status:'asking',
-  basis:basis(s,p,row,all,t,b),retry,guard:t.claim.guard,checkpoint:t.claim.checkpoint}
+  basis:basis(s,p,row,all,t,b),retry,guard:t.claim.guard,checkpoint:t.claim.checkpoint,resources:t.claim.resources,started:t.claim.started,handoff:t.claim.handoff}
  t.peer=q
  delete t.claim
  handler.log('peer_ask',row,{plan:p.id,key:t.key,number:q.number,target:q.target,topic})

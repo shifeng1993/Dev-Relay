@@ -90,6 +90,8 @@ export function ciHooks(file) {
           check(prev.status === 'running', 'ci_sequence_conflict')
         }
         const event = { sequence, commit, status, at: new Date().toISOString() }
+        if(stage==='deploy'&&status==='success'&&row.live)
+          event.previous={commit:row.live.commit,sequence:row.live.sequence}
         row[stage] = event
         if (status === 'success') row[stage === 'deploy' ? 'live' : 'built'] = event
         return { step: 'recorded', stage, status, sequence }
@@ -176,7 +178,26 @@ export function combination(s, p, jobs, all, front) {
     binding.slot,
     rows.map((r) => [r.route, r.commit, r.state, r.deploy?.sequence, r.actual]),
   ]).slice(0, 24)
-  return { product: binding.product, environment: binding.environment, ready, step, stamp, rows }
+  // Compare only this consumer's dependency closure to the last tested
+  // deployment. A later pipeline build alone never invalidates a live rollout.
+  const last=p.test?.deployment
+  let recheck
+  if(last?.stamp && last.environment===binding.environment && last.product===binding.product){
+    const prior=new Map(last.rows.map(r=>[r.route,r]))
+    const changed=[],unchanged=[]
+    for(const r of rows){
+      const old=prior.get(r.route)
+      if(old && r.state==='ready' && r.actual===old.commit && r.deploy?.sequence===old.sequence){
+        unchanged.push(r.route)
+        continue
+      }
+      const reason=r.state!=='ready'?r.state:!old?'added':old.commit!==r.actual?'updated':
+        r.deploy.previous && r.deploy.previous.commit!==r.actual?'restored':'redeployed'
+      changed.push({route:r.route,reason,previous:old?.sequence,current:r.deploy?.sequence})
+    }
+    if(changed.length)recheck={previous:last.stamp,changed,unchanged}
+  }
+  return { product: binding.product, environment: binding.environment, ready, step, stamp, rows, recheck }
 }
 
 // Keep CI suggestions separate from the branch head and manually adopted

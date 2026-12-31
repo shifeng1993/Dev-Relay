@@ -1,11 +1,15 @@
+import {repositoryGuide} from '../../tools/knowledge-files.mjs'
+import {assess,invalidateJobs,snapshot,compatible,partition} from './incremental.mjs'
 import {combination,tracked} from './ci.mjs'
+import {fileKeys,contractKeys,reserve,blockers} from './concurrency.mjs'
+import {selfTestPlan,reconcile} from './acceptance.mjs'
 import {browserPlan,browserResult} from './browser.mjs'
 import {integration,providers} from './integration.mjs'
-import {showcase,initTechnical,documents,forClaim,revise,syncDocument} from './technical.mjs'
+import {showcase,reviseScope,initTechnical,documents,forClaim,revise,syncDocument} from './technical.mjs'
 import {components,products,forProduct} from './baseline.mjs'
 import {link,exchange} from './exchange.mjs'
 import {diagnose,parseChecks} from './diagnostics.mjs'
-import {interfaces,contractStamp} from './interfaces.mjs'
+import {interfaces,contractStamp,dependency} from './interfaces.mjs'
 // Development is distinct from read-only clarification. Never execute a repository,
 // shell command, or model instruction in the Hub.
 import {automatic,propose,instantiate} from './planner.mjs'
@@ -27,6 +31,35 @@ const pick=(routes,r)=>{
  return (match.length===1?match[0]:routes.length===1?routes[0]:null)?.key
 }
 const uid=(s,row)=>short([s.scope,row.id,row.confirmed])
+// Called inside the approval transaction. A new approval cannot expand the
+// authorized route set or revive work from before a restore or a skipped plan.
+export function propagate(db,s,id,handler){
+ const row=s.book.sections.find(r=>r.id===id)
+ const prev=s.book.journal.findLast(e=>e.id===id&&e.receipt!==row.confirmed&&['approve','remove_requirement','restore_requirement'].includes(e.op))
+ if(prev?.op!=='approve')return
+ const old=uid(s,{id,confirmed:prev.receipt}),p=s.delivery?.[old]
+ if(!p)return
+ const all=targets(db,s)
+ const impact=assess(p,row,forProduct(all,p.product||row.product))
+ const valid=[...p.jobs.map(t=>t.route),...p.verifyOnly??[]].every(k=>all.some(v=>v.key===k))
+ if(!impact||!valid){
+  const review={mode:'review',reason:valid?'scope_uncertain':'mapping_changed',plan:p.id}
+  handler.log('incremental',row,review)
+  return review
+ }
+ const {selected,delta,retained}=impact
+ const changed=invalidateJobs(p,selected,{revision:row.revision,delta})
+ p.origin??=prev.receipt
+ p.baseline=snapshot(row)
+ const update={mode:'incremental',plan:p.id,revision:row.revision,delta,retained,...partition(p,changed)}
+ reviseScope(p,row,changed,delta)
+ p.incremental=update
+ delete s.delivery[old]
+ s.delivery[uid(s,row)]=p
+ handler.log('incremental',row,update)
+ return update
+}
+
 function active(s,team,row,all){
  if(!row.confirmed||sectionView(row,team).state!=='已确认')return
  const plan=s.delivery?.[uid(s,row)]
@@ -42,7 +75,7 @@ function evidenceValid(book,record,sources){
 // Fingerprint exactly the dependencies this job consumes, not its siblings.
 const interruption=(t,who)=>t.claim?.guard&&!t.result&&t.claim.member===who&&t.claim.until<=Date.now()
  ? short(['expired',t.key,t.claim.nonce]):undefined
-const inputs=(p,t)=>short(t.after.map(key=>p.jobs.find(j=>j.key===key)?.result?.receipt))
+const inputs=(p,t)=>short(t.after.map(key=>dependency(p,key)))
 function stage(s,p,t,team,row,who,sources=origins(s.book),memo=new Map()){
  if(memo.has(t.key))return memo.get(t.key)
  const dependencies=t.after.map(k=>stage(s,p,p.jobs.find(j=>j.key===k),team,row,who,sources,memo))
@@ -54,6 +87,7 @@ function stage(s,p,t,team,row,who,sources=origins(s.book),memo=new Map()){
  const valid=evidenceValid(s.book,t.result,sources)
  const result=valid&&matches(t.result)&&!waiting.length&&!stale?t.result:undefined
  const item={key:t.key,kind:t.kind,role:t.role,route:t.route,after:t.after,focus:t.focus,
+  awaitingContract:waiting.length?p.incremental?.pending?.includes(t.key):undefined,
   mine:members.includes(who),showcaseAt:t.showcase?.at,attempt:t.attempt,lastFailure:t.lastFailure,
   status:stale?'design_changed':waiting.length?'waiting':result?'reported':!members.length?'no_member':current?'busy':'ready',
   ...(current&&!stale?{member:t.claim.member,until:t.claim.until}:{}),result,
@@ -62,11 +96,32 @@ function stage(s,p,t,team,row,who,sources=origins(s.book),memo=new Map()){
  memo.set(t.key,item)
  return item
 }
+// Re-evaluate grants, plan revisions and lease expiry on every transaction.
+function ownersOf(s,team,all){
+ let entries
+ return ()=>{
+  if(entries)return entries
+  entries=[]
+  const sources=origins(s.book)
+  for(const row of s.book.sections){
+   const p=active(s,team,row,all)
+   if(!p)continue
+   const memo=new Map()
+   for(const job of p.jobs){
+    if(!job.claim?.resources?.length)continue
+    if(job.claim.published||stage(s,p,job,team,row,null,sources,memo).status==='busy')
+     entries.push({id:row.id,job})
+   }
+  }
+  return entries
+ }
+}
 function targets(db,s){
  return components(db,s).map(({facts,digest,stale,commit,availability,...r})=>r)
 }
 const build=(p,ci)=>'RD-'+short([...p.jobs.map(t=>t.result?.receipt),...(ci?[ci.stamp]:[])])
-const verified=(p,ci)=>p.test?.deployment?.stamp===ci?.stamp?p.test:undefined
+const verified=(p,ci,plan)=>p.test?.deployment?.stamp===ci?.stamp&&
+ (p.test?.result!=='passed'||p.test.audit?.complete&&p.test.audit.stamp===plan.stamp)?p.test:undefined
 function report(db,s,p,row,t,team,who,preview){
  const sources=origins(s.book),memo=new Map()
  const jobs=p.jobs.map(j=>stage(s,p,j,team,row,who,sources,memo))
@@ -102,6 +157,7 @@ export function webShowcases(db,s,team,id,showIntegration=false){
 export function delivery(db,s,team,who,id,source){
  const all=targets(db,s)
  const plans=[]
+ const owners=ownersOf(s,team,all)
  let indexed
  const sources=s.delivery?origins(s.book):null
  for(const row of s.book.sections){
@@ -111,7 +167,9 @@ export function delivery(db,s,team,who,id,source){
   const info={id:row.id,title:row.title,stamp:hash(row).slice(0,20),owner:row.owner,designs:refs(s.book,row.id)}
   if(!p){
    const roles=lanes.filter(r=>row.assignments[r]?.length||row.consults?.some(q=>q.role===r&&!q.paused))
-   plans.push({...info,status:s.delivery?.[uid(s,row)]?'mapping_changed':'proposed',roles,
+   const event=s.book.journal.findLast(e=>e.id===row.id&&e.op==='incremental'&&e.revision===row.revision)
+   const incremental=event?.record.mode==='review'?event.record:undefined
+   plans.push({...info,incremental,status:s.delivery?.[uid(s,row)]?'mapping_changed':'proposed',roles,
     candidates:{front:pick(all,'front'),back:pick(all,'back')},proposal:automatic(row,indexed??=components(db,s),info.designs)})
    continue
   }
@@ -136,31 +194,51 @@ export function delivery(db,s,team,who,id,source){
    if(upstream.length||p.links?.some(e=>e.from===job.route))job.integration={upstream,tool:'patrol_integration',args:{id:row.id,key:job.key}}
    if(deployment&&job.integration&&job.result?.member===who){
     const local=combination(s,p,jobs,indexed,job)
+    if(!local.ready&&local.recheck){
+     const drift=local.recheck.changed.filter(r=>['unverified','mismatch','failed'].includes(r.reason))
+     if(drift.length)job.pause={stamp:local.stamp,routes:drift}
+    }
     if(local.ready)job.start={tool:'patrol_integration',args:job.integration.args,stamp:local.stamp,environment:local.environment}
    }
   }
+  for(const job of jobs){
+   const t=p.jobs.find(j=>j.key===job.key)
+   if(job.mine&&job.status==='ready'&&t.handoff)job.handoff=t.handoff.receipt
+   if(job.mine&&job.status==='ready'&&t.claim&&!t.result&&t.claim.member!==who&&t.claim.until<=Date.now())
+    job.expired=short(t.claim.nonce)
+   if(job.status==='busy'&&job.member===who&&t.claim.pending)
+    job.blockers=blockers(owners,t,t.claim.pending)
+  }
   peerViews(s,p,row,all,team,jobs,who,source)
   const ready=jobs.every(t=>t.status==='reported')
-  const test=ready?verified(p,deployment):undefined
-  plans.push({...info,plan:p.id,jobs,product:p.product,verifyOnly:p.verifyOnly,basis:p.basis,...(changed(s,row,p)?{previousDesigns:p.designs,designStamp:short(refs(s.book,row.id))}:{}),
+  const selfTest=selfTestPlan(p,row,ready?build(p,deployment):undefined)
+  const test=ready?verified(p,deployment,selfTest):undefined
+  plans.push({...info,selfTest,plan:p.id,incremental:p.incremental,jobs,product:p.product,verifyOnly:p.verifyOnly,basis:p.basis,...(changed(s,row,p)?{previousDesigns:p.designs,designStamp:short(refs(s.book,row.id))}:{}),
     deployment,status:ready?(deployment&&!deployment.ready?deployment.step:test?.result==='passed'?'tested':!team.devtest.length?'missing_devtest':'selftest'):'development',
     ...(ready?{build:build(p,deployment),test}:{} )})
  }
  return {plans,routes:all}
 }
 
+function roleEpoch(db,s,who,role){
+ return db.prepare("SELECT 1 FROM sqlite_master WHERE name='role_epochs'").get()
+  &&db.prepare('SELECT epoch FROM role_epochs WHERE project=? AND staff=? AND role=?').get(s.scope.projectNo,who,role)?.epoch
+}
+export function buildActor(db,s,fp,context,who,role,epoch=roleEpoch(db,s,who,role)){
+ return hash(epoch?[fp,context,who,role,epoch]:[fp,context,who,role])
+}
+export const continuationId=claim=>'again_'+short([claim.nonce,claim.request])
 export function work(db,s,team,who,role,context,fp,args,handler){
  const options=args.at(-1)?.constructor===Object?args.at(-1):{}
  if(options===args.at(-1))args=args.slice(0,-1)
  const [op,id,...rest]=args
  const all=targets(db,s)
- const epoch=db.prepare("SELECT 1 FROM sqlite_master WHERE name='role_epochs'").get()
-  &&db.prepare('SELECT epoch FROM role_epochs WHERE project=? AND staff=? AND role=?').get(s.scope.projectNo,who,role)?.epoch
- const actor=hash(epoch?[fp,context,who,role,epoch]:[fp,context,who,role])
+ const epoch=roleEpoch(db,s,who,role)
+ const actor=buildActor(db,s,fp,context,who,role,epoch)
  const ctx=db.prepare('SELECT source FROM mcp_contexts WHERE id=? AND fp=?').get(context,fp)
  if(op==='recover'){
   const g=parseGuard(id,ctx?.source)
-  return inspectRecovery(s,delivery(db,s,team,who,undefined,ctx.source),who,role,actor,g)
+  return inspectRecovery(s,delivery(db,s,team,who,undefined,ctx.source),who,role,actor,g,rest[0])
  }
  const row=s.book.sections.find(r=>r.id===id)
  check(row?.confirmed&&sectionView(row,team).state==='已确认','unconfirmed_section')
@@ -181,6 +259,7 @@ export function work(db,s,team,who,role,context,fp,args,handler){
   const plan={id:secret().slice(0,22),designs,review:apply,product:proposal.product,verifyOnly:proposal.verifyOnly,basis:proposal.basis,links:proposal.links}
   plan.jobs=instantiate(plan,proposal)
   plan.receipt=handler.log('schedule',row,{plan:plan.id,review:apply,targets:proposal.targets})
+  plan.baseline=snapshot(row)
   initTechnical(db,s,row,plan)
   ;(s.delivery??={})[slot]=plan
   return {step:'scheduled',plan:plan.id,receipt:plan.receipt}
@@ -209,6 +288,7 @@ export function work(db,s,team,who,role,context,fp,args,handler){
   }
   const after=front!=='-'&&back!=='-'?[job('contract','back')]:[]
   for(const r of lanes)if(selection[r]!=='-')job(r,r,after)
+  plan.baseline=snapshot(row)
   initTechnical(db,s,row,plan)
   ;(s.delivery??={})[slot]=plan
   return {step:'scheduled',plan:plan.id,receipt:handler.log('schedule',row,{plan:plan.id,selection})}
@@ -224,9 +304,11 @@ export function work(db,s,team,who,role,context,fp,args,handler){
   check(['visual','unchanged'].includes(decision)&&/^user-[\w-]{1,80}$/.test(reference),'user_reference_required')
   const fronts=p.jobs.filter(j=>j.role==='front')
   check(fronts.length||decision==='unchanged','plan_conflict')
-  for(const front of fronts){
-   delete front.claim
-   if(decision==='visual'){delete front.showcase;front.previousCommit=front.result?.commit??front.previousCommit;delete front.result;front.attempt++;delete p.test}
+  if(decision==='visual'){
+   const delta=[{topic:'display.design',text:'高保真设计稿已更新'}]
+   const changed=invalidateJobs(p,fronts.map(t=>t.key),{revision:row.revision,delta})
+   p.incremental={mode:'incremental',plan:p.id,revision:row.revision,delta,
+    ...partition(p,changed)}
   }
   p.designs=images
   return {step:'reviewed',receipt:handler.log(op,row,{plan,revision,decision,reference})}
@@ -234,7 +316,8 @@ export function work(db,s,team,who,role,context,fp,args,handler){
  if(op==='build_test'||op==='browser'){
   check(role==='devtest'&&team.devtest.includes(who),'wrong_role')
   const ci=tracked(s,p)?combination(s,p,p.jobs,components(db,s)):undefined
-  const activeTest=verified(p,ci)
+  const selfTest=selfTestPlan(p,row,build(p,ci))
+  const activeTest=verified(p,ci,selfTest)
   let browser,requestHash
   if(op==='browser'){
    requestHash=hash([who,p.id,rest])
@@ -260,7 +343,7 @@ export function work(db,s,team,who,role,context,fp,args,handler){
   check(!ci||ci.ready,'deployment_required')
   check((result==='auto')===(rawChecks!==undefined),'invalid_checks')
   const checks=result==='auto'?parseChecks(rawChecks):null
-  const request=requestHash??hash([who,checks?[...args.slice(0,-1),checks]:args])
+  const request=requestHash??hash([who,options.evidence,checks?[...args.slice(0,-1),checks]:args])
   const replay=checks&&s.book.journal.findLast(e=>e.op==='build_diagnosis'&&e.record.plan===p.id&&e.record.request===request)
   if(replay)return {step:'unchanged',...replay.record.response}
   if(p.failedTest?.request===request)return {step:'unchanged',receipt:p.failedTest.receipt}
@@ -271,8 +354,12 @@ export function work(db,s,team,who,role,context,fp,args,handler){
   const fix=diagnostic?.job??candidates[0]
   const outcome=diagnostic?(fix?.key??'blocked'):result
   check((fix||['passed','blocked'].includes(outcome))&&clean(summary,6,240)&&clean(source,2,160),'verify_fields')
+  const audit=reconcile(selfTest,browser?{stamp:selfTest.stamp,assertions:browser.assertions}:options.evidence)
+  if(outcome==='passed'&&!audit.complete)return {step:'needs_evidence',build:version,selfTest,audit,
+   guide:'按 caseId 补齐缺失断言或复测未通过项，再一次提交全部证据。实测失败按 auto 提交 checks，环境问题填 blocked。'}
   const out=handler.act(['verify',id,hash(row).slice(0,20),version,'integration',fix?'failed':outcome,summary,source])
-  p.test={result:outcome,summary,source,receipt:out.receipt,member:who}
+  p.test={result:outcome,summary,source,receipt:out.receipt,member:who,audit}
+  out.audit=audit
   if(ci)p.test.deployment={stamp:ci.stamp,environment:ci.environment,product:ci.product,
    rows:ci.rows.map(r=>({route:r.route,commit:r.actual,sequence:r.deploy.sequence}))}
   if(diagnostic){
@@ -316,6 +403,7 @@ export function work(db,s,team,who,role,context,fp,args,handler){
   return showcase(db,s,p,row,t,rest[1],rest[2],who)
  }
  if(op==='peer_cancel')return peerCancel(row,team,p,t,who,rest[1],handler)
+ const owners=ownersOf(s,team,all)
  const current=stage(s,p,t,team,row,who)
  check(current.status!=='design_changed','design_review_required')
  const old=t.peer??t.claim
@@ -323,14 +411,19 @@ export function work(db,s,team,who,role,context,fp,args,handler){
  if(!release&&!t.result&&old?.member===who&&old.replyBasis)
   check(validReply(s,p,row,all,team,t,old.replyBasis),'stale_recovery')
  const g=options.guard!==undefined?parseGuard(options.guard,ctx.source,release):undefined
- if(g?.draft)check(old?.guard?.draft===g.draft&&(op==='build_take'||op==='build_update'&&['renew','checkpoint','unit','sync'].includes(rest[2])),'code_plan_changed')
+ if(g?.draft)check(old?.guard?.draft===g.draft&&(op==='build_take'||op==='build_update'&&['renew','checkpoint','unit','sync','reserve'].includes(rest[2])),'code_plan_changed')
  if(op==='peer_ask'&&t.claim?.guard)verify(t.claim.guard,g&&binding(s,p,t,all,actor,g),true)
  if(op==='peer_ask')return peerAsk(s,p,row,all,team,t,who,actor,current,rest,handler)
  if(op==='build_take'){
   const [,repo,ref,request,resume]=rest
   check(repository(repo)===route.repository&&branch(ref)===route.branch,'unmapped_source')
   check(/^[a-zA-Z0-9_-]{12,80}$/.test(request),'invalid_request_id')
-  const proof=hash([actor,request])
+  // Only re-issue the existing HTTP receipt for this actor and this live
+  // lease. A stale continuation must never turn into a fresh claim.
+  const again=/^again_[a-f0-9]{24}$/.test(request)
+  if(again)check(!g&&!t.peer&&current.status==='busy'&&!t.claim.guard&&t.claim.actor===actor&&
+    t.claim.member===who&&request===continuationId(t.claim),'stale_recovery')
+  const proof=again?t.claim.request:hash([actor,request])
   const recovered=t.claim?.request===proof&&current.status==='busy'
   const now=g&&binding(s,p,t,all,actor,g)
   const restore=options.restore
@@ -353,9 +446,28 @@ export function work(db,s,team,who,role,context,fp,args,handler){
    check(!attempts[proof]&&Object.keys(attempts).length<10000,'request_expired')
    attempts[proof]=Date.now()+86400000
    if(t.result){delete t.result;delete p.test;t.attempt++}
-   t.claim={actor,inputs:inputs(p,t),member:who,request:proof,nonce:secret(),until:Date.now()+300000}
+   t.claim={actor,contractStamp:contractStamp(p,t),inputs:inputs(p,t),member:who,request:proof,nonce:secret(),until:Date.now()+300000}
+   t.claim.started=s.workOrder??0
+   if(t.handoff){
+    t.claim.handoff={summary:t.handoff.summary,receipt:t.handoff.receipt}
+    delete t.handoff
+   }
+   if(old&&!old.published&&!t.peer&&old.member!==who&&!current.reason){
+    t.claim.reassigned=true
+    handler.log('build_reassigned',row,{plan:p.id,key,attempt:t.attempt})
+   }
    if(now)t.claim.guard=binding(s,p,t,all,actor,g)
-   if(old?.checkpoint&&(restore||t.peer))t.claim.checkpoint=old.checkpoint
+   const sameHttp=!old?.published&&!old?.guard&&old?.actor===actor&&old.member===who&&!current.reason&&!g
+   if(old?.checkpoint&&(restore||t.peer||sameHttp))t.claim.checkpoint=old.checkpoint
+   if(sameHttp&&old.resume)t.claim.resume=old.resume
+   if((sameHttp||restore||t.peer)&&!current.reason){
+    for(const key of ['started','handoff','reassigned','pending'])if(old[key]!=null)t.claim[key]=old[key]
+    if(old.resources?.length){
+     const pending=t.claim.pending
+     reserve(owners,t,old.resources)
+     if(pending)t.claim.pending=pending
+    }
+   }
    if(restore){
     t.claim.resume=old.resume
     t.claim.replyBasis=old.replyBasis
@@ -375,12 +487,15 @@ export function work(db,s,team,who,role,context,fp,args,handler){
   initTechnical(db,s,row,p)
   const ticket=createHmac('sha256',t.claim.nonce).update(proof).digest('base64url')
   t.claim.proof=hash(ticket)
-  return {step:'claimed',recovered:!!recovered,ticket,until:t.claim.until,kind:t.kind,attempt:t.attempt,route,focus:t.focus,
-   technical:forClaim(p,t),
+  const indexedRepo=components(db,s).find(r=>r.key===t.route)
+  return {step:'claimed',repositoryKnowledge:repositoryGuide(indexedRepo,[row.title,t.focus].join(' ')),recovered:!!recovered,ticket,until:t.claim.until,kind:t.kind,attempt:t.attempt,route,focus:t.focus,
+   incremental:p.incremental,jobChange:t.jobChange,priorReceipt:t.priorReceipt,previousInterfaces:t.priorContract?.interfaces,
+   coordination:t.kind==='contract'?'保存设计与发布接口时自动核对同仓库其他需求。':'改动前由 Agent 用 reserve 和 files 检查范围，遇到冲突保留改动。交接只参考进度，先核对本地和远端差异。',
+   technical:forClaim(p,t),handoff:t.claim.handoff,reassigned:t.claim.reassigned,testCases:selfTestPlan(p,row).cases,product:p.product,
    showcase:t.kind==='front'&&t.showcase?showcase(db,s,p,row,t):undefined,
    integration:t.kind==='front'?report(db,s,p,row,t,team,who):undefined,
    frontendGuide:t.role==='front'?'按原型核对交互和异常状态，按最新关联 UI 稿核对样式。用 patrol_components 按业务动作检索已有页面，核对复用示例和封装层，复用表单、表格、权限、请求与主题规范。按依赖中的正式契约实现，记录浏览器走查结果与需人工调校项。':undefined,
-   detectedInterfaces:t.kind==='contract'?components(db,s).find(r=>r.key===t.route)?.facts?.provides.slice(0,60):undefined,
+   detectedInterfaces:t.kind==='contract'?indexedRepo?.facts?.provides.slice(0,60):undefined,
    syncStamp:link(p,t)?.stamp,checkpoint:t.claim.checkpoint,
    ...(t.claim.resume?{resume:t.claim.resume}:{}),
    requirement:{title:row.title,goal:row.goal,boundary:row.boundary,acceptance:row.acceptance},
@@ -391,13 +506,15 @@ export function work(db,s,team,who,role,context,fp,args,handler){
   check(t.role==='back'&&t.claim?.actor===actor&&t.claim.proof===hash(ticket)&&current.status==='busy','invalid_lease')
   if(t.claim.guard)verify(t.claim.guard,g&&binding(s,p,t,all,actor,g),true)
   const result=revise(p,t,who,base,raw)
+  if(t.kind==='contract')reserve(owners,t,contractKeys(forClaim(p,t).interfaces??[]))
   if(result.step==='saved')handler.log(op,row,{plan:p.id,key,revision:result.revision})
   return result
  }
  const [,ticket,action,commit,summary,source,raw,stamp]=rest
  check(raw==null||action==='contract','invalid_interfaces')
  check(stamp==null||action==='commit','contract_mismatch')
- const digest=hash(args)
+ const digest=hash(options.files===undefined?args:[args,options.files])
+ if(action==='handoff'&&t.handoff?.digest===digest&&t.handoff.actor===actor)return {step:'released',receipt:t.handoff.receipt}
  if(current.result&&t.claim?.digest===digest&&t.result.member===who&&t.claim?.actor===actor)return {step:'unchanged',receipt:t.result.receipt}
  if(action==='discard'){
   check(ticket&&interruption(t,who)===ticket,'invalid_lease')
@@ -410,6 +527,17 @@ export function work(db,s,team,who,role,context,fp,args,handler){
   if(action==='commit'){
    check(t.claim.guard.workspace===g.workspace&&t.claim.guard.instance===g.instance&&g.head===commit,'head_changed')
   }else verify(t.claim.guard,binding(s,p,t,all,actor,g),true)
+ }
+ if(options.files!==undefined)check(t.kind!=='contract'&&['reserve','renew','checkpoint','commit'].includes(action),'invalid_scope_files')
+ if(action==='reserve')return reserve(owners,t,fileKeys(options.files),true)
+ if(options.files!==undefined)reserve(owners,t,fileKeys(options.files))
+ if(action==='handoff'){
+  check(!t.claim.guard?.draft,'code_plan_changed')
+  checkpoint(t,summary)
+  const receipt=handler.log('build_handoff',row,{plan:p.id,key,attempt:t.attempt})
+  t.handoff={summary,actor,digest,receipt}
+  delete t.claim
+  return {step:'released',receipt}
  }
  if(action==='seal'){
   check(t.claim.guard&&['front','back'].includes(t.kind)&&!t.claim.guard.draft&&/^[a-f0-9]{64}$/.test(source),'code_plan_changed')
@@ -462,7 +590,9 @@ export function work(db,s,team,who,role,context,fp,args,handler){
  let topic
  if(t.kind==='contract')check(action==='contract'&&commit==='-','invalid_contract')
  else{
-  check((stamp??undefined)===contractStamp(p,t),'contract_mismatch')
+  // A live claim with the same dependency fingerprint may finish against
+  // its original compatible schema. New claims must always use the latest.
+  check((stamp??undefined)===contractStamp(p,t)||stamp&&stamp===t.claim.contractStamp&&t.claim.inputs===inputs(p,t),'contract_mismatch')
   const sources=origins(s.book)
   const git=state(s.book,route.repository,route.branch,sources)
   check(action==='commit'&&validHead(commit)&&commit!==t.lastFailure?.commit&&commit!==t.previousCommit&&git.head===commit&&!git.deleted&&!git.mixed,'stale_head')
@@ -473,8 +603,25 @@ export function work(db,s,team,who,role,context,fp,args,handler){
  if(raw!=null)record.interfaces=interfaces(raw)
  if(stamp)record.contractStamp=stamp
  syncDocument(db,s,p,t,who,record)
+ reserve(owners,t,t.kind==='contract'?contractKeys(record.interfaces??[]):fileKeys(JSON.stringify([source.split('#')[0]])))
+ t.claim.published=s.workOrder=(s.workOrder??0)+1
  const receipt=handler.log('build_result',row,record)
  t.result={...record,receipt}
+ if(t.priorContract){
+  const previous=t.priorContract
+  const safe=compatible(previous.interfaces,record.interfaces)
+  const clients=p.jobs.filter(j=>j.route!==t.route&&j.after.includes(t.key))
+  delete t.priorContract
+  if(safe)t.result.inputReceipt=previous.inputReceipt??previous.receipt
+  const delta=[{topic:'technical.contract',text:'上游契约变化，请核对依赖字段和兼容性',provider:t.route}]
+  const impacted=safe?[]:invalidateJobs(p,clients.map(j=>j.key),{revision:row.revision,delta})
+  const update=p.incremental
+  Object.assign(update,partition(p,[...new Set([...update.changed,...impacted])]))
+  const event={key:t.key,compatible:safe,impacted}
+  ;(update.contracts??=[]).push(event)
+  reviseScope(p,row,impacted,delta)
+  handler.log('contract_impact',row,{plan:p.id,...event})
+ }
  t.claim.digest=digest
  t.claim.until=0
  return {step:'reported',receipt}

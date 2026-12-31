@@ -1,3 +1,4 @@
+import { selfTestPlan } from './acceptance.mjs'
 import { check, hash } from './common.mjs'
 
 // These capabilities belong to the calling host. The Hub never connects to a browser or to a test URL.
@@ -18,7 +19,8 @@ export function browserPlan(p, row, build, reports, deployment) {
     targets[r.route] = r.actual
   }
   if (deployment) check(Object.keys(targets).length === deployment.rows.length, 'stale_deployment')
-  const stamp = hash([build, targets, reports.map((r) => r.report.stamp)]).slice(0, 24)
+  const selfTest = selfTestPlan(p,row,build)
+  const stamp = hash([selfTest.stamp,build, targets, reports.map((r) => r.report.stamp)]).slice(0, 24)
   const ready =
     reports.length &&
     reports.every((r) => r.report.rows.length) &&
@@ -32,6 +34,8 @@ export function browserPlan(p, row, build, reports, deployment) {
     deployment,
     rows,
     acceptance: row.acceptance,
+    selfTest,
+    incremental: p.incremental,
     pages: row.prototype?.pages?.map((p) => p.title),
     step: ready ? 'run' : 'review',
     guide: ready
@@ -58,7 +62,7 @@ export function browserPlan(p, row, build, reports, deployment) {
       { tool: 'playwright', steps: ['tools/browser-test.mjs runBrowser', '使用已有 page 执行断言'] },
     ],
     submit:
-      '再次调用 patrol_browser，传 id、evidence JSON 字符串。仅传 {stamp,tool,deployed,rows,business,errors}。deployed 按 targets 键填实测提交，不能照抄。rows 按清单顺序填 {state,count,issues:[{field,issue}]}，state 用 matched/mismatch/http_error/incomplete/unseen/ambiguous，field 如 request.page，issue 用 missing/type。仅独立接口断言复现同一响应差异时在对应行加 apiConfirmed:true。business 为全部业务断言 passed/failed/blocked，errors 为页面和控制台错误数。看不到正文标 incomplete，禁止上传日志、值、请求原文或凭据。没有工具或环境时报告阻塞，禁止伪造。',
+      '再次调用 patrol_browser，传 id、evidence JSON 字符串。仅传 {stamp,tool,deployed,rows,business,errors,assertions}。通过时按 selfTest.cases 各传一项 {caseId,result,ref,actual}，result 填 passed/failed/blocked，ref 用唯一测试标识如 ui.spec.ts#filter，actual 用 2 至 120 字脱敏实测现象，有 equals 的项另填实测整数 observed。deployed 按 targets 键填实测提交，不能照抄。rows 按清单顺序填 {state,count,issues:[{field,issue}]}，state 用 matched/mismatch/http_error/incomplete/unseen/ambiguous，field 如 request.page，issue 用 missing/type。仅独立接口断言复现同一响应差异时在对应行加 apiConfirmed:true。business 为全部业务断言 passed/failed/blocked，errors 为页面和控制台错误数。看不到正文标 incomplete，禁止上传日志、值、请求原文或凭据。没有工具或环境时报告阻塞，禁止伪造。',
   }
 }
 const valid = (ok) => check(ok, 'invalid_browser')
@@ -75,7 +79,7 @@ export function browserResult(plan, raw) {
   } catch {
     throw Error('invalid_browser')
   }
-  shape(e, ['stamp', 'tool', 'deployed', 'rows', 'business', 'errors'])
+  shape(e, ['stamp', 'tool', 'deployed', 'rows', 'business', 'errors', 'assertions'])
   check(plan.step === 'run' && plan.stamp === e.stamp, 'stale_browser')
   shape(e.deployed, Object.keys(plan.targets))
   check(
@@ -162,6 +166,7 @@ export function browserResult(plan, raw) {
     ' 项'
   const source = e.tool + '-' + plan.stamp
   return {
+    assertions: e.assertions === undefined ? [] : e.assertions,
     args: [
       plan.build,
       checks.length ? 'auto' : 'passed',

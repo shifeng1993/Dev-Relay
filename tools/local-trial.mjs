@@ -8,7 +8,7 @@ import {tmpdir} from 'node:os'
 import {fileURLToPath} from 'node:url'
 import {setTimeout as delay} from 'node:timers/promises'
 import assert from 'node:assert/strict'
-export async function trial(run,{dualRole=false,requirement={},ciHooks,tempRoot=tmpdir()}={}){
+export async function trial(run,{dualRole=false,secondFront=false,requirement={},ciHooks,channels,tempRoot=tmpdir()}={}){
  const base=fileURLToPath(new URL('..',import.meta.url))
  const home=mkdtempSync(join(tempRoot,'patrol-agents-'))
  process.env.PATROL21_HOME=home
@@ -16,6 +16,10 @@ export async function trial(run,{dualRole=false,requirement={},ciHooks,tempRoot=
  const {accounts}=await import('../pilot/live/accounts.mjs')
  const {keyAction}=await import('../pilot/live/remote.mjs')
  const env={PATH:process.env.PATH,HOME:home,PATROL21_HOME:home,NODE_NO_WARNINGS:'1'}
+ if(channels){
+   env.PATROL_CHANNELS=join(home,'channels.json')
+   writeFileSync(env.PATROL_CHANNELS,JSON.stringify(channels))
+ }
  if(ciHooks){
    env.PATROL_CI_HOOKS=join(home,'ci.json')
    writeFileSync(env.PATROL_CI_HOOKS,JSON.stringify(ciHooks))
@@ -26,16 +30,28 @@ export async function trial(run,{dualRole=false,requirement={},ciHooks,tempRoot=
  await once(probe,'listening')
  const port=probe.address().port
  await new Promise(done=>probe.close(done))
- const stop=async()=>{cli('down');await delay(600)}
+ const waitFor=async ready=>{
+  for(let i=0;i<100;i++){
+   try{
+    const response=await fetch('http://127.0.0.1:'+port+'/healthz',{headers:{connection:'close'},signal:AbortSignal.timeout(500)})
+    if(ready&&response.ok&&(await response.json()).status==='Hub READY')return
+    await response.body?.cancel()
+   }catch(e){if(!ready&&e.cause?.code==='ECONNREFUSED')return}
+   await delay(50)
+  }
+  throw Error(ready?'trial_start_timeout':'trial_stop_timeout')
+ }
+ const stop=async()=>{cli('down');await waitFor(false)}
  try{
   const {url}=cli('init','127.0.0.1',String(port))
   cli('directory',join(base,'directory.example.json'))
-  cli('up')
+  cli('up');await waitFor(true)
   const projectNo='ALERT',projectVersion='R1'
   cli('book',projectNo,projectVersion,'巡检告警演练')
   const ids={product:'001',front:'002',back:'004',ui:'003',devtest:'005'}
   const save=(name,data)=>{const path=join(home,name);writeFileSync(path,JSON.stringify(data));return path}
   const roster=Object.fromEntries(Object.entries(ids).map(([role,id])=>[role,[id]]))
+  if(secondFront)roster.front.push(ids.ui)
   if(dualRole)roster.back.push(ids.front)
   cli('team',projectNo,save('team.json',roster))
   const repos={front:'git.example/alert/web',back:'git.example/alert/service'}
@@ -45,7 +61,7 @@ export async function trial(run,{dualRole=false,requirement={},ciHooks,tempRoot=
   const ctx={}
   const call=async(role,op,args={})=>{
    const hints=repos[role]?{repository:repos[role],branch:'main'}:{projectNo,projectVersion}
-   const input={asRole:role,...(op==='next'?hints:{contextId:ctx[role]}),...args}
+   const input={asRole:role,...(['next','today'].includes(op)?hints:{contextId:ctx[role]}),...args}
    const res=await fetch(mcp,{method:'POST',headers:{connection:'close',authorization:'Bearer '+keys[role],'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'patrol_'+op,arguments:input}})})
    const msg=await res.json()
    if(!msg.result||msg.result.isError)throw Error(op+' '+(msg.error?.message??msg.result?.content[0].text??res.status))
@@ -64,7 +80,7 @@ export async function trial(run,{dualRole=false,requirement={},ciHooks,tempRoot=
    const job=Object.values(s.delivery).flatMap(p=>p.jobs).find(j=>j.key===key)
    job.claim.until=Date.now()-1
   })
-  await run({expire,call,cli,base,home,mcp,keys,repos,ids,putDesign,restart:async()=>{await stop();cli('up')}})
+  await run({expire,call,cli,base,home,mcp,keys,repos,ids,putDesign,restart:async()=>{await stop();cli('up');await waitFor(true)}})
  }finally{
   try{await stop()}finally{rmSync(home,{recursive:true,force:true})}
  }

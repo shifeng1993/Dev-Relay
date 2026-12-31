@@ -36,6 +36,12 @@ export function interfaces(raw) {
   })
 }
 
+// Actual receipts still identify builds. Only dependency guards may keep
+// a stable identity after a schema-compatible publication.
+export function dependency(plan,key){
+ const r=plan.jobs.find(t=>t.key===key)?.result
+ return r?.inputReceipt??r?.receipt
+}
 export function contractStamp(plan,job){
   const inputs=plan.jobs.filter(t=>job.after.includes(t.key)&&t.result?.interfaces)
   if(inputs.length)return hash(inputs.map(t=>[t.key,t.result.receipt,t.result.interfaces])).slice(0,24)

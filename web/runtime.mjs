@@ -38,3 +38,13 @@ await build({
   ...options, entryPoints: [join(modules, 'ws/index.js')], format: 'cjs', outfile: join(vendor, 'ws/index.cjs'),
   define: { 'process.env.WS_NO_BUFFER_UTIL': 'true', 'process.env.WS_NO_UTF_8_VALIDATE': 'true' },
 })
+
+// The local agent also runs from a standalone Hub archive without npm.
+const toolsVendor = fileURLToPath(new URL('../tools/vendor/', import.meta.url))
+await build({ ...options, entryPoints: ['@babel/parser'], format: 'cjs', outfile: join(toolsVendor, 'parser/index.cjs') })
+copyFileSync(join(modules, '@babel/parser/LICENSE'), join(toolsVendor, 'parser/LICENSE'))
+await build({
+  ...options, entryPoints: [join(modules, '@vue/compiler-dom/dist/compiler-dom.esm-browser.prod.js')],
+  format: 'cjs', outfile: join(toolsVendor, 'parser/vue.cjs'),
+})
+copyFileSync(join(modules, '@vue/compiler-dom/LICENSE'), join(toolsVendor, 'parser/VUE-LICENSE'))

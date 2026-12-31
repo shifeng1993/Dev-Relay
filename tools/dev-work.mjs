@@ -7,7 +7,7 @@ import {sha,read,replace,publish,save,proof,check,rootOf} from './code-resume.mj
 import {policyFile,rulesOf,pairedStamp} from './rule-bundle.mjs'
 import {pairedRun,baseOf} from './sync-client.mjs'
 import {legacyFiles,stackFiles,stackEditable,runStack} from './stack-runner.mjs'
-import {selectTarget,editable as workspaceEditable,workspaceInputs} from './workspace.mjs'
+import {selectTarget,editable as workspaceEditable,targetInputs} from './workspace.mjs'
 import {runWorkspace} from './workspace-runner.mjs'
 import {runUnits} from './dev-runner.mjs'
 const maximum=4
@@ -45,7 +45,7 @@ function readSet(git,files){
 }
 function scope(git,stack,target){
  if(target){
-  const {meta}=workspaceInputs(git)
+  const {meta}=targetInputs(git,target)
   return {target,head:git('rev-parse','HEAD'),branch:git('branch','--show-current'),remote:sha(git('config','--get','remote.origin.url')),meta}
  }
  const files=stack?(existsSync(join(rootOf(git),policyFile))?stackFiles:legacyFiles):list(git),{meta}=readSet(git,files)
@@ -86,7 +86,7 @@ export function showcaseInputs(base,git){
  check(type==='workspace','dev_disabled')
  const target=selectTarget(git,id)
  check(target.role==='front','wrong_target_role')
- const {snapshot,meta}=workspaceInputs(git,true)
+ const {snapshot,meta}=targetInputs(git,target,true)
  check(grantId({target,meta,head:git('rev-parse','HEAD'),branch:git('branch','--show-current'),remote:sha(git('config','--get','remote.origin.url'))})===[type,id,hash].join(':'),'dev_scope_changed')
  return {snapshot,target,root:rootOf(git)}
 }
@@ -203,7 +203,7 @@ export async function runDev(base,git,state,args,authorize,fresh,receipt,sync){
  await authorize()
  const verified=await fresh()
  check(revision(verified)===revision(state),'dev_stale')
- const {snapshot,meta}=target?workspaceInputs(git,true):readSet(git,files)
+ const {snapshot,meta}=target?targetInputs(git,target,true):readSet(git,files)
  // Check the very bytes passed to the runner, including the immutable tests.
  const hashes=new Map(state.plan.scope.meta.map(item=>[item.file,item.hash]))
  for(const e of state.history)hashes.set(e.file,e.to)

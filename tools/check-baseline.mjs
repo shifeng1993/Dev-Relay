@@ -51,6 +51,7 @@ await trial(async({call,home,base,mcp,keys,cli,repos,restart})=>{
  const git=(...args)=>execFileSync('git',args,{cwd,encoding:'utf8'}).trim()
  git('init','-q','-b','main')
  git('remote','add','origin','https://'+repos.front+'.git')
+ writeFileSync(join(cwd,'AGENTS.md'),'所有查询都要基于公共请求封装')
  writeFileSync(join(cwd,'query.ts'),ui['query.ts']);git('add','.')
  git('-c','user.name=Fixture','-c','user.email=dev@example.invalid','commit','-qm','test')
  const uiHead=git('rev-parse','HEAD')
@@ -68,6 +69,14 @@ await trial(async({call,home,base,mcp,keys,cli,repos,restart})=>{
   const {contextId}=await send('next',addr)
   const answer=await send('sync',{...addr,contextId,before:'',commit:uiHead,baseRevision:'0',changedTopics:'[]'})
   assert.equal(answer.inventory.step,'indexed',JSON.stringify(answer))
+  assert.equal(answer.inventory.knowledge,1)
+  const local=await send('lookup',{contextId,query:'查询',file:'query.ts'})
+  assert.match(local.localKnowledge.items[0].text,/公共请求封装/)
+  await call('front','next');await call('back','next')
+  const hub=await call('front','lookup',{query:'查询'})
+  assert.equal(hub.repositoryKnowledge.files[0].file,'AGENTS.md')
+  assert.doesNotMatch(JSON.stringify(hub),/公共请求封装/)
+  assert.equal((await call('back','lookup',{query:'查询'})).repositoryKnowledge,undefined)
  }finally{child.stdin.end()}
  const update=async(i,version,files=sources[i].files)=>{
   const hints={repository:map[i].repository,branch:'main'}

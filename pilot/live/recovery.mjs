@@ -1,3 +1,4 @@
+import {dependency} from './interfaces.mjs'
 // A Git-bound claim is opt-in. Neither an account nor a repository alone is a
 // workspace. Keep only digests on the Hub; never store paths or uncommitted text.
 import {hash,check} from './common.mjs'
@@ -28,7 +29,7 @@ export function binding(s,p,t,all,actor,g){
  })
  const remote=tracks[0][1]
  check(!remote||remote===g.head,'head_changed')
- return {...g,actor,basis:hash([p.id,t.key,t.attempt,tracks,t.after.map(k=>p.jobs.find(j=>j.key===k)?.result?.receipt)])}
+ return {...g,actor,basis:hash([p.id,t.key,t.attempt,tracks,t.after.map(k=>dependency(p,k))])}
 }
 export function verify(saved,now,live=false){
  check(now,'workspace_required')
@@ -39,22 +40,24 @@ export function verify(saved,now,live=false){
 }
 export const recoveryKey=(claim,g)=>hash([claim.nonce,g.instance,g.basis]).slice(0,32)
 export function checkpoint(t,text){
- check(t.claim.guard,'workspace_required')
+ // Text-only progress on an authorized live claim. File recovery still requires a guard.
  check(clean(text,2,240)&&!privateText.test(text),'invalid_checkpoint')
  t.claim.checkpoint=text
  return {step:'saved',until:t.claim.until=Date.now()+300000}
 }
-export function inspectRecovery(s,view,who,role,actor,g){
+export function inspectRecovery(s,view,who,role,actor,g,key){
  const found=[]
+ let mismatch=false
  for(const plan of view.plans){
   if(!plan.jobs)continue
   const p=Object.values(s.delivery).find(p=>p.id===plan.plan)
   for(const j of plan.jobs){
-   if(!j.mine||j.role!==role)continue
+   if(!j.mine||j.role!==role||key!==undefined&&j.key!==key)continue
    const t=p.jobs.find(t=>t.key===j.key)
    const saved=t.peer??t.claim
    if(!saved?.guard||t.result||(t.peer?t.peer.from:t.claim.member)!==who)continue
    if(g.draft&&g.draft!==saved.guard.draft)continue
+   if(saved.guard.workspace!==g.workspace||saved.guard.actor!==actor){mismatch=true;continue}
    const now=binding(s,p,t,view.routes,actor,g)
    verify(saved.guard,now)
    check(!j.waiting&&!j.reason&& !['design_changed','peer_stale'].includes(j.status),'stale_recovery')
@@ -74,6 +77,8 @@ export function inspectRecovery(s,view,who,role,actor,g){
     message:'重新核对 Git 与本地改动后仅接续原任务。核实已做的工作，先只读检查，禁止重复执行、擅自提交或推送。'})
   }
  }
- if(found.length>1)return {step:'ambiguous',count:found.length}
+ check(found.length||!mismatch,'workspace_mismatch')
+ if(found.length>1)return {step:'ambiguous',count:found.length,
+  candidates:found.map(({id,key,role,title,step})=>({id,key,role,title,step}))}
  return found[0]??{step:'idle'}
 }

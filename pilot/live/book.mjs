@@ -1,3 +1,4 @@
+import {editScope,snapshot as planSnapshot} from './incremental.mjs'
 import {analyze,confirmedChange,behavior,routeDraft,visible,mine as impactMine,impactCommand,testBasis} from './impact.mjs'
 import {specialist,carry,finishPoint,available,authorized} from './points.mjs'
 import {isDeepStrictEqual} from 'node:util'
@@ -203,6 +204,11 @@ export function shared(s,team,role,employeeNo,route,db,studioMode=null){
     check(!book.removedIds?.includes(id),'missing_section')
     const i=book.sections.findIndex(t=>t.id===id)
     const current=book.sections[i]
+    // Capture an already scheduled pre-upgrade plan before its first edit.
+    if(current?.confirmed&&s.delivery&&['section','compose','decide','flow','visual','consult'].includes(op)){
+      const p=s.delivery[hash([s.scope,id,current.confirmed]).slice(0,24)]
+      if(p&&!p.baseline)p.baseline=planSnapshot(current)
+    }
     const board=book.boards?.find(t=>t.id===id)
     if(['impact','change','assign_change','resolve_change'].includes(op)){
       const row=current??board
@@ -458,14 +464,16 @@ export function shared(s,team,role,employeeNo,route,db,studioMode=null){
       if(current?.content===hash(body)&&!current.needsDraft)return {step:'unchanged',id,revision:current.revision}
       check(version===(current?key(current):board?key(board):'new'),'stale_section')
       const row={...body,content:hash(body),revision:(current?.revision??0)+1,notes:[]}
+      const scoped=current&&editScope(current,body)
+      if(scoped)row.notes=current.notes.filter(n=>n.result==='block'||!scoped.roles.includes(n.role))
       if(focused)row.focused=true
       if(current||board){
-        row.impactEpoch=((current??board).impactEpoch??0)+(current?1:0)
-        row.displayEpoch=(current??board).displayEpoch??0
+        row.impactEpoch=((current??board).impactEpoch??0)+(current&&!scoped?.display?1:0)
+        row.displayEpoch=((current??board).displayEpoch??0)+(scoped?.display?1:0)
       }
       if((board??current)?.consults){
         row.consults=(board??current).consults
-        if(current&&current.boundary!==boundary)for(const q of row.consults)if(q.state==='fact')q.state='check'
+        if(current&&current.boundary!==boundary)for(const q of row.consults)if(q.state==='fact'&&(!scoped||scoped.touches(q.topic)))q.state='check'
       }
       if((board??current)?.requirementText)row.requirementText=(board??current).requirementText
       if(proto)row.prototype=proto
@@ -473,8 +481,11 @@ export function shared(s,team,role,employeeNo,route,db,studioMode=null){
       if(board)book.boards=book.boards.filter(t=>t.id!==id)
       if(current){
         if(current.decisions?.length){
-          row.decisions=current.decisions.map(d=>({...d,status:'check'}))
-          invalidate(id)
+          row.decisions=current.decisions.map(d=>{
+            if(scoped&&!scoped.touches(d.topic))return d
+            invalidate(id,d.topic)
+            return {...d,status:'check'}
+          })
         }
         if(current.questions)row.questions=current.questions
         book.sections[i]=row
@@ -537,7 +548,13 @@ export function shared(s,team,role,employeeNo,route,db,studioMode=null){
       if(prior)list[list.indexOf(prior)]=row
       else list.push(row)
       invalidate(id,topic)
-      const change=prior&&prior.value!==value&&status==='confirmed'?confirmedChange(book,current,team,topic,value):undefined
+      // A scheduled implementation already owns this change. Avoid a second
+      // automatic clarification for the same decision. Explicit requests stay open.
+      const last=s.delivery&&book.journal.findLast(e=>e.id===id&&['approve','restore_requirement'].includes(e.op))
+      const plan=last?.op==='approve'&&s.delivery[hash([s.scope,id,last.receipt]).slice(0,24)]
+      const kind=topic.startsWith('display.')?'front':topic==='business.retention'?'back':null
+      const routed=plan&&kind&&plan.jobs.filter(j=>j.kind===kind).length===1
+      const change=!routed&&prior&&prior.value!==value&&status==='confirmed'?confirmedChange(book,current,team,topic,value):undefined
       return {step:'decided',revision:current.revision,stamp:key(current),decision:row,change}
     }
     if(op==='review'){

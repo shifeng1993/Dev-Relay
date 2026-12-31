@@ -174,6 +174,8 @@ await trial(
     assert.equal(command().step, 'recorded')
     const notice = (await wait).development[0]
     assert.equal(notice.start.tool, 'patrol_browser')
+    assert.equal((await call('devtest','today')).action.tool, 'patrol_browser')
+    assert.equal((await call('front','today')).action.tool, 'patrol_integration')
     assert.equal((await tasks('front')).development[0].start.tool, 'patrol_integration')
     assert.equal((await tasks('back')).cursor, untouched.cursor)
     const ready = await browser()
@@ -199,11 +201,44 @@ await trial(
     await assert.rejects(submit(), /stale_browser/)
     const now = await browser()
     evidence.stamp = now.stamp
+    assert.equal((await submit()).step,'needs_evidence')
+    evidence.assertions=[{caseId:now.selfTest.cases[0].caseId,ref:'query.spec#count',actual:'显示匹配记录 7 条',result:'passed'}]
+    evidence.assertions[0].observed=2
+    assert.deepEqual((await submit()).audit.failed,[now.selfTest.cases[0].caseId])
+    evidence.assertions[0].observed=7
     assert.equal((await submit()).decision, 'passed')
     assert.equal((await product()).status, 'tested')
+    const idle=await call('front','today')
+    assert.equal(idle.status, 'idle')
     await send(event(gateway, d, 2))
     assert.equal((await browser()).step, 'waiting_deployment')
     assert.notEqual((await product()).status, 'tested')
+    const drift=(await product()).deployment
+    assert.equal(drift.recheck.changed.length,1)
+    assert.equal(drift.recheck.unchanged.length,2)
+    assert.equal(drift.recheck.changed[0].reason,'mismatch')
+    const hold=await call('front','today',{since:idle.snapshot})
+    assert.equal(hold.items[0].kind,'deployment_hold')
+    assert.equal((await call('devtest','today')).items[0].kind,'deployment_hold')
+    assert.equal((await tasks('back')).cursor,untouched.cursor)
+    const paused=await tasks('front')
+    assert.equal(paused.development[0].jobs.find(j=>j.kind==='front').pause.routes.length,1)
+    await send(event(gateway,d,2))
+    assert.equal((await tasks('front')).cursor,paused.cursor)
+    await restart()
+    assert.deepEqual((await product()).deployment.recheck,drift.recheck)
+    await send(event(gateway,c,3,'failed'))
+    assert.equal((await product()).deployment.step,'deployment_failed')
+    await send(event(gateway,c,4))
+    const restored=(await product()).deployment
+    assert.equal(restored.recheck.changed[0].reason,'restored')
+    assert.equal((await call('front','today',{since:hold.snapshot})).action.tool,'patrol_integration')
+    await send(event(gateway,c,5))
+    assert.equal((await product()).deployment.recheck.changed[0].reason,'redeployed')
+    assert.equal((await product()).status,'selftest')
+    await assert.rejects(submit(),/stale_browser/)
+    await send(event(gateway,d,6))
+    console.log('PASS · 错版暂停、精确通知、重复事件、重启、回滚恢复及同提交重部署')
     if (process.argv.includes('--browser')) {
       const server = createServer((req, res) => {
         if (req.url === '/') {
@@ -232,8 +267,8 @@ await trial(
               waitCount++
               assert.equal(started, 0)
               assert(waitCount <= 2)
-              if (waitCount === 1) await send(event(gateway, c, 3, 'failed'))
-              else await send(event(gateway, c, 4))
+              if (waitCount === 1) await send(event(gateway, c, 7, 'failed'))
+              else await send(event(gateway, c, 8))
             }
             return call('devtest', op, args)
           },
@@ -242,7 +277,8 @@ await trial(
             await page.goto(origin)
             await page.getByRole('button').click()
             await page.waitForFunction(() => document.title === '7')
-            return (await page.title()) === '7'
+            const title=await page.title()
+            return [{caseId:now.selfTest.cases[0].caseId,ref:'query.spec#count',observed:Number(title),actual:'显示匹配记录 '+title+' 条',result:title==='7'?'passed':'failed'}]
           },
         })
         assert.equal(test.decision, 'passed', test.step)
@@ -270,7 +306,7 @@ await trial(
       title: '概览页面新增分类筛选',
       goal: '前端页面支持分类选择，后端接口按分类查询',
       boundary: '前端与后端调整 GET /edge/items，经过网关',
-      acceptance: '分类筛选后只返回匹配记录',
+      acceptance: '查询后显示 7 条',
     },
   },
 )

@@ -1,7 +1,7 @@
 // Optional real builds. Supply a fixture node_modules with Vue 3 / React 18, Vite, Rsbuild and their Vue plugins.
 import { execFileSync, spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
-import { existsSync, mkdirSync, writeFileSync, cpSync } from 'node:fs'
+import { existsSync, mkdirSync, writeFileSync, cpSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { chromium } from 'playwright-core'
@@ -43,11 +43,31 @@ export async function verify({ home, mcp, base, keys, repos }, id, key) {
           ? '<script setup>import TeamButton from "./components/TeamButton.vue"</script><template>告警列表<TeamButton @click="reload">查询</TeamButton></template>'
           : 'import TeamButton from "./components/TeamButton";export default ()=> <TeamButton onClick={reload}>查询</TeamButton>',
       )
-      if (withTag)
+      if (withTag && tool === 'vite')
         write(
           'src/Status.jsx',
           'import {Tag,Input} from "antd"; export default ()=> <><Tag>正常</Tag><Input/></>',
         )
+      // Private package with no Dev-Relay config. Vue uses a global and React a barrel.
+      const enterprise = !withTag || tool === 'rsbuild'
+      const globalUI = vue && tool === 'rsbuild'
+      const missingTag = vue && tool === 'vite'
+      if (enterprise) {
+        write(
+          'src/library.ts',
+          globalUI
+            ? "import Kit from '@example/kit'; import '@example/kit/theme.css'; app.use(Kit)"
+            : vue
+              ? "import {Field, Badge} from '@example/kit'; import '@example/kit/theme.css'; app.component('x-input',Field); app.component('x-tag',Badge)"
+              : "import '@example/kit/theme.css'; export {Field as Input,Badge as Tag} from '@example/kit'",
+        )
+        write(
+          'src/Search' + ext,
+          vue
+            ? '<template><x-input v-model="term"/><x-tag>状态</x-tag></template>'
+            : "import * as Kit from './library';export default ()=> <><Kit.Input value={term} onChange={change}/><Kit.Tag>状态</Kit.Tag></>",
+        )
+      }
       const env = { ...process.env, HOME: home, PATROL_STATE_DIR: join(home, 'state') }
       const git = (...args) => execFileSync('git', args, { cwd, env })
       git('init', '-q', '-b', 'main')
@@ -58,6 +78,26 @@ export async function verify({ home, mcp, base, keys, repos }, id, key) {
         recursive: true,
         verbatimSymlinks: true,
       })
+      if (enterprise) {
+        const dir = 'node_modules/@example/kit/'
+        mkdirSync(join(cwd, dir), { recursive: true })
+        write(
+          dir + 'package.json',
+          JSON.stringify({ name: '@example/kit', type: 'module', main: 'index.js' }),
+        )
+        write(dir + 'theme.css', '[data-kit=field]{--enterprise:applied}')
+        write(
+          dir + 'index.js',
+          vue
+            ? `import {h} from 'vue'
+             export const Field={props:['modelValue'],emits:['update:modelValue'],setup(p,{emit}){return ()=>h('input',{'data-kit':'field',value:p.modelValue,onInput:e=>emit('update:modelValue',e.target.value)})}}
+             ${globalUI ? "export default {install(app){app.component('XInput',Field); app.component('x-tag',Badge)}}" : ''}
+             ${missingTag ? '' : "export const Badge=(_,ctx)=>h('b',{'data-kit':'badge'},ctx.slots.default())"}`
+            : `import {createElement as h} from 'react'
+             export const Field=p=>h('input',{...p,'data-kit':'field'})
+             export const Badge=p=>h('b',{'data-kit':'badge'},p.children)`,
+        )
+      }
       const agent = join(base, 'tools/patrol-agent.mjs')
       execFileSync(process.execPath, [agent, 'allow-showcase'], { cwd, env })
       const child = spawn(process.execPath, [agent, 'stdio'], {
@@ -104,7 +144,20 @@ export async function verify({ home, mcp, base, keys, repos }, id, key) {
         await page.goto(pathToFileURL(result.file).href)
         assert.deepEqual(issues, [])
         const real = (text) => page.locator('[data-real=yes]').filter({ hasText: text }).first()
-        if (withTag) {
+        if (enterprise) {
+          if (globalUI) {
+            assert.equal(result.pending.input.global, 'XInput')
+            assert.equal(await page.locator('#app').getAttribute('data-relay-input'), '@example/kit')
+          } else assert.equal(result.used.input?.library, '@example/kit', JSON.stringify(result))
+          assert.equal(result.evidence.input.file, 'src/Search' + ext)
+          const field = page.locator('[data-kit=field]').first()
+          assert.equal(
+            await field.evaluate((el) => getComputedStyle(el).getPropertyValue('--enterprise')),
+            'applied',
+          )
+          if (missingTag) assert.deepEqual(result.fallback, ['tag'])
+          else await page.locator('[data-kit=badge]').first().waitFor()
+        } else if (withTag) {
           await page.locator('.ant-tag').first().waitFor()
           await page.locator('input.ant-input').waitFor()
         }
@@ -129,6 +182,7 @@ export async function verify({ home, mcp, base, keys, repos }, id, key) {
         )
       } finally {
         child.stdin.end()
+        rmSync(join(cwd, 'node_modules'), { recursive: true, force: true })
       }
     }
   } finally {

@@ -1,5 +1,7 @@
+import {preselect} from './build-matrix.mjs'
+import {writeInput} from './workspace.mjs'
 // Only trusted projects with a local grant. This temporary copy is NOT an OS sandbox.
-import {existsSync,mkdtempSync,mkdirSync,writeFileSync,rmSync,realpathSync,symlinkSync,lstatSync} from 'node:fs'
+import {writeFileSync,existsSync,mkdtempSync,mkdirSync,rmSync,realpathSync,symlinkSync,lstatSync} from 'node:fs'
 import {join,dirname,delimiter,isAbsolute} from 'node:path'
 import {tmpdir,homedir} from 'node:os'
 import {command,environment} from './local-process.mjs'
@@ -62,13 +64,17 @@ export async function runWorkspace(root,{snapshot,meta},t){
   for(const {file,mode} of meta){
    const path=join(copy,file)
    mkdirSync(dirname(path),{recursive:true})
-   writeFileSync(path,snapshot[file],{mode:mode&0o700,flag:'wx'})
+   if(t.selector?.entry===file){
+    const code=preselect(snapshot[file].toString('utf8'),t)
+    writeFileSync(path,code,{mode:mode&0o700,flag:'wx'})
+   }else writeInput(snapshot,file,path,mode&0o700)
   }
   const cwd=join(copy,t.dir)
   const env={...environment(home),CI:'true',NO_COLOR:'1'}
   if(t.role==='front'){
    if(t.interactive)return blocked('interactive_build')
    if(!t.test&&!t.build)return blocked('no_scripts')
+   if(t.selector&&!meta.some(m=>m.file===t.selector.entry))return blocked('interactive_build')
    dependencies(root,copy,t)
    Object.assign(env,{npm_config_offline:'true',YARN_ENABLE_NETWORK:'0',COREPACK_ENABLE_NETWORK:'0'})
   }
@@ -126,6 +132,6 @@ export async function runWorkspace(root,{snapshot,meta},t){
   if(!passed)return blocked(t.role==='front'&&t.test?'no_test_evidence':'no_tests')
   return output('passed',undefined,stages,passed)
  }catch(e){
-  return blocked(['missing_tool','unsupported_tool','dependencies_missing','invalid_dependencies','timeout'].includes(e.message)?e.message:'runner_error')
+  return blocked(['interactive_build','missing_tool','unsupported_tool','dependencies_missing','invalid_dependencies','timeout'].includes(e.message)?e.message:'runner_error')
  }finally{rmSync(home,{recursive:true,force:true,maxRetries:3})}
 }

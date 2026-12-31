@@ -213,7 +213,7 @@ await trial(async (env) => {
     })
     await browserTrial({ fixture, call, take, capture, job, plan, repos, front, id, restart })
   }
-})
+},{requirement:{acceptance:'查询后显示记录总数'}})
 
 async function browserCheck(report) {
   const { chromium } = await import('../web/node_modules/playwright-core/index.mjs')
@@ -303,7 +303,8 @@ async function browserTrial({ fixture, call, take, capture, job, plan, repos, fr
     await page.goto(url)
     await page.getByRole('button').click()
     await page.waitForFunction(() => document.title === '1')
-    return (await page.title()) === '1'
+    const title=await page.title()
+    return [{caseId:task.selfTest.cases[0].caseId,ref:'query.spec#count',actual:'显示总数 '+title,result:title==='1'?'passed':'failed'}]
   }
   const deployed = () => ({ [task.rows[0].frontRoute]: fixture.head(), [task.rows[0].route]: 'b'.repeat(40) })
   const run = (extra = {}) => runBrowser({ id, call: dev, origin: url, deployed, drive, ...extra })

@@ -1,5 +1,9 @@
 // Local static analysis only. Output is structural: no source, defaults, headers or examples.
-import {workspaceInputs} from './workspace.mjs'
+import {scanRequests} from './request-scan.mjs'
+import {mkdirSync,readFileSync,renameSync,writeFileSync,rmSync,statSync} from 'node:fs'
+import {join} from 'node:path'
+import {randomUUID,createHash} from 'node:crypto'
+import {indexFiles} from './workspace.mjs'
 const types={int:'integer',long:'integer',float:'number',double:'number',bool:'boolean',date:'date',localdate:'date',localdatetime:'datetime'}
 const primitive=t=>types[t.toLowerCase()]||(['string','boolean','integer','number','object','array'].includes(t.toLowerCase())?t.toLowerCase():'object')
 const cleanPath=p=>('/'+p).replace(/\/+/g,'/').replace(/\/$/,'')||'/'
@@ -24,7 +28,9 @@ function openapi(doc,provide){
   provide(method,path,request,fields(json(reply)??reply?.schema))
  }
 }
-export function scanServices(files){
+const sourceFile=file=>/\.(?:java|go|[cm]?[jt]sx?|vue|ya?ml|json|properties)$/i.test(file)&&
+ !/(^|\/)(?:test[s]?|__tests__|fixtures|vendor|mocks?)\/|(?:_test\.go|Test\.java|lock\.json)$|\.(test|spec)\./i.test(file)
+function collect(){
  const names=new Set(),routes=new Map(),calls=new Map(),provides=new Map()
  const add=name=>{if(name&&service.test(name))names.add(name)}
  function route(prefix,to,strip=0){
@@ -46,13 +52,18 @@ export function scanServices(files){
  }
  const provide=(m,p,request={},response={})=>endpoint(provides,m,p,{request,response})
  const call=(m,p,target)=>endpoint(calls,m,p,target?{target}:{})
- for(const [file,bytes] of Object.entries(files)){
-  if(!/\.(?:java|go|[cm]?[jt]sx?|vue|ya?ml|json|properties)$/.test(file)||bytes.length>2097152||
-     /(^|\/)(?:test[s]?|__tests__|fixtures|vendor|mocks?)\/|(?:_test\.go|Test\.java|lock\.json)$|\.(test|spec)\./i.test(file))continue
+ function merge(facts){
+  for(const n of facts.names)add(n)
+  for(const r of facts.routes)route(r.prefix,r.target,r.strip)
+  for(const c of facts.calls)call(c.method,c.path,c.target)
+  for(const p of facts.provides)provide(p.method,p.path,p.request,p.response)
+ }
+ function parse(file,bytes,diagnostics){
+  if(!sourceFile(file)||bytes.length>2097152)return
   const text=bytes.toString('utf8').replace(/^\uFEFF/,'')
   if(/\.json$/i.test(file)){
    let obj
-   try{obj=JSON.parse(text)}catch{continue}
+   try{obj=JSON.parse(text)}catch{return}
    if(obj?.openapi||obj?.swagger)openapi(obj,provide)
    const rows=Array.isArray(obj)?obj:obj?.routes??obj?.spring?.cloud?.gateway?.routes
    if(Array.isArray(rows))for(const r of rows){
@@ -95,16 +106,66 @@ export function scanServices(files){
     }
     for(const m of src.matchAll(/\.(GET|POST|PUT|PATCH|DELETE)\(\s*"([^"]+)"/gi))provide(m[1],m[2])
    }else{
-    for(const m of src.matchAll(/\b(?:axios|http|request|api|client)\.(get|post|put|patch|delete)\s*\(\s*['"\x60](\/[^'"\x60?\s]*)['"\x60]/gi))call(m[1],m[2])
-    for(const m of src.matchAll(/\b(?:axios|request|http|client|api)\s*\(\s*\{([^{}]{0,1600})/g)){
-     const path=m[1].match(/\burl\s*:\s*['"\x60](\/[^'"\x60?\s]*)['"\x60]/)?.[1]
-     if(path)call(m[1].match(/\bmethod\s*:\s*['"](\w+)['"]/i)?.[1]??'GET',path)
+    try{scanRequests(file,text,call)}catch(e){
+     if(!(e instanceof SyntaxError||e instanceof RangeError))throw e
+     diagnostics.parseErrors=(diagnostics.parseErrors??0)+1
     }
-    for(const m of src.matchAll(/\bfetch\s*\(\s*['"](\/[^'"]+)['"]\s*(?:,\s*\{([^}]*)\}|\))/g))call(m[2]?.match(/method:\s*['"](\w+)['"]/)?.[1]??'GET',m[1])
    }
   }
  }
  const sort=map=>[...map.values()].sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)))
- return {names:[...names].sort(),routes:sort(routes),calls:sort(calls),provides:sort(provides)}
+ return {parse,merge,result:()=>({names:[...names].sort(),routes:sort(routes),calls:sort(calls),provides:sort(provides)})}
 }
-export const scanGit=git=>scanServices(workspaceInputs(git,true).snapshot)
+export function scanServices(files,diagnostics={}){
+ const out=collect()
+ for(const [file,bytes] of Object.entries(files))out.parse(file,bytes,diagnostics)
+ return out.result()
+}
+
+const limit=32*1024*1024
+const checksum=entries=>createHash('sha256').update(JSON.stringify(entries)).digest('hex')
+function readCache(path){
+ if(!path)return {}
+ try{
+  if(statSync(path).size>limit)return {}
+  const {entries,digest}=JSON.parse(readFileSync(path,'utf8'))
+  return entries&&digest===checksum(entries)?entries:{}
+ }catch{return {}}
+}
+function saveCache(dir,path,entries,stats){
+ const tmp=path+'.'+randomUUID()
+ try{
+  const data=JSON.stringify({entries,digest:checksum(entries)})
+  if(Buffer.byteLength(data)>limit){stats.cache='over_limit';return}
+  mkdirSync(dir,{recursive:true,mode:0o700})
+  writeFileSync(tmp,data,{flag:'wx',mode:0o600})
+  renameSync(tmp,path)
+ }catch{
+  stats.cache='unavailable'
+  try{rmSync(tmp,{force:true})}catch{}
+ }
+}
+// Cache only structural facts, never source, request arguments or paths to files.
+// Rebuild the union from the current Git listing so removed files disappear.
+export function scanGit(git,{cacheDir,stats={},target}={}){
+ const path=cacheDir&&join(cacheDir,'services-v1'+(target?'-'+target.id:'')+'.json')
+ const prior=readCache(path),next=Object.create(null),out=collect()
+ Object.assign(stats,{parsed:0,reused:0,skipped:{}})
+ for(const row of indexFiles(git,stats,sourceFile,2097152,target)){
+  let facts=prior[row.key]
+  if(facts&&['names','routes','calls','provides'].every(k=>Array.isArray(facts[k]))){
+   stats.reused++
+  }else{
+   const data=row.load()
+   if(data.includes(0)){stats.skipped.binary=(stats.skipped.binary??0)+1;continue}
+   const info={}
+   facts=scanServices({[row.file]:data},info)
+   stats.parsed++
+   if(info.parseErrors){stats.skipped.syntax=(stats.skipped.syntax??0)+1;continue}
+  }
+  next[row.key]=facts
+  out.merge(facts)
+ }
+ if(path&&(stats.parsed||stats.reused!==Object.keys(prior).length))saveCache(cacheDir,path,next,stats)
+ return out.result()
+}

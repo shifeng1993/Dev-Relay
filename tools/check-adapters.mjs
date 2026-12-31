@@ -47,6 +47,39 @@ try{
  const variant=repo('variant',{'package.json':pkg({build:'node scripts/build.js'}),'scripts/build.js':'import prompts from "prompts"'})
  assert(selectTarget(variant.git).interactive)
  assert.throws(()=>allowDev(join(home,'choice'),variant.git),/interactive_build/)
+ const selector=`const inquirer=require('inquirer')
+ const channels=['pc','mobile']
+ async function build(){
+  const answer=await inquirer.prompt([
+   {type:'list',name:'platform',choices:channels},
+   {type:'list',name:'business',choices:[{name:'Product A',value:'a'},'b','c']}
+  ])
+  if(answer.platform!=='pc'||answer.business!=='b') throw Error('wrong build')
+ }
+ build()`
+ const matrix=repo('matrix',{'package.json':pkg({build:'node scripts/build.cjs',test:'node --test unit.cjs'}),
+  'scripts/build.cjs':selector,'unit.cjs':"require('node:test')('smoke',()=>{})"})
+ const options=discover(matrix.git,{})
+ assert.equal(options.status,'needs_choice')
+ assert.equal(options.targets.length,6)
+ const chosen=discover(matrix.git,{BUILD_PLATFORM:'pc',BUSINESS:'b'})
+ const selected=selectTarget(matrix.git,chosen.selected)
+ assert.deepEqual(selected.variant,{platform:'pc',business:'b'})
+ assert.equal(discover(matrix.git,{BUILD_PLATFORM:'tv',BUSINESS:'b'}).status,'needs_choice')
+ if(process.env.RELAY_INQUIRER_MODULES){
+  cpSync(process.env.RELAY_INQUIRER_MODULES,join(matrix.root,'node_modules'),{recursive:true})
+ }else{
+ mkdirSync(join(matrix.root,'node_modules/inquirer'),{recursive:true})
+ writeFileSync(join(matrix.root,'node_modules/inquirer/index.js'),"exports.prompt=async (questions,answers)=>{if(!answers)throw Error('interactive');return answers}")
+ }
+ const result=await runWorkspace(matrix.root,workspaceInputs(matrix.git,true),selected)
+ assert.equal(result.step,'passed',JSON.stringify(result))
+ assert.equal(matrix.git('status','--porcelain','-uno'),'')
+ matrix.put('scripts/build.cjs',selector.replace("choices:channels","choices:load()"))
+ assert(selectTarget(matrix.git).interactive)
+ const named=repo('named',{'package.json':JSON.stringify({dependencies:{react:'19'},scripts:{'build:pc:a':'vite build','build:pc:b':'vite build'}})})
+ assert.equal(selectTarget(named.git,discover(named.git,{PLATFORM:'pc',PRODUCT:'a'}).selected).build,'build:pc:a')
+ console.log('PASS · Vue 交互构建六种组合、React 命名脚本、隔离预选、动态选项阻塞')
  const nested=repo('nested',{'go.mod':'module example','nested/go.mod':'module nested'})
  const outer=discover(nested.git).targets.find(t=>t.dir==='.')
  assert(!editable(outer,'nested/x.go'))

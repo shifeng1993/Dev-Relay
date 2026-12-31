@@ -1,3 +1,4 @@
+import {validateCatalog} from '../../tools/knowledge-files.mjs'
 import {check,hash} from './common.mjs'
 import {state,origins,trackKey,validHead} from './git-context.mjs'
 import {schema} from './interfaces.mjs'
@@ -26,7 +27,8 @@ export function recordInventory(s,source,info,[,repo,branch,commit,raw]){
  check(typeof raw==='string'&&raw.length<=350000,'invalid_inventory')
  let data
  try{data=JSON.parse(raw)}catch{throw Error('invalid_inventory')}
- check(data&&Object.keys(data).sort().join(',')==='calls,names,provides,routes','invalid_inventory')
+ check(data&&Object.keys(data).filter(k=>k!=='knowledge').sort().join(',')==='calls,names,provides,routes','invalid_inventory')
+ const catalog=validateCatalog(data.knowledge===undefined?[]:data.knowledge)
  const facts={names:list(data.names,32).map(name),
   routes:list(data.routes,256).map(r=>{
    check(r&&Number.isInteger(r.strip)&&r.strip>=0&&r.strip<=15,'invalid_inventory')
@@ -36,9 +38,10 @@ export function recordInventory(s,source,info,[,repo,branch,commit,raw]){
   provides:list(data.provides,2000).map(c=>endpoint(c,true))}
  const id=ref(mapped),old=s.inventory?.[id]
  const digest=hash(facts)
- if(old?.commit===commit&&old.digest===digest)return {step:'unchanged',digest}
- ;(s.inventory??={})[id]={commit,digest,facts}
- return {step:'indexed',digest,calls:facts.calls.length,provides:facts.provides.length,routes:facts.routes.length}
+ // Documentation changes must never change a service contract or deployment stamp.
+ if(old?.commit===commit&&old.digest===digest&&hash(old.catalog??[])===hash(catalog))return {step:'unchanged',digest,knowledge:catalog.length}
+ ;(s.inventory??={})[id]={commit,digest,facts,catalog}
+ return {step:'indexed',digest,knowledge:catalog.length,calls:facts.calls.length,provides:facts.provides.length,routes:facts.routes.length}
 }
 export function components(db,s){
  const refs=origins(s.book)
@@ -48,7 +51,7 @@ export function components(db,s){
   const commit=validHead(head)&&!deleted&&!mixed&&!gap?head:null
   const current=commit&&entry?.commit===commit
   return {...r,key:keyOf(s.scope,r),commit,availability:deleted?'deleted':mixed||gap?'reconcile':commit?'ready':'unknown',
-   ...(current?{facts:entry.facts,digest:entry.digest}:entry?{stale:true}:{})}
+   ...(current?{facts:entry.facts,digest:entry.digest,catalog:entry.catalog}:entry?{stale:true}:{})}
  })
 }
 export const products=all=>[...new Set(all.flatMap(r=>r.products??[]))].sort()

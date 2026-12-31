@@ -29,6 +29,7 @@ ip-https/Patrol-Root.cer
 /routes.json
 # Generated frontend and vendored dependencies
 /pilot/live/ui/
+/tools/vendor/parser/index.cjs
 /pilot/live/vendor/*/*
 !/pilot/live/vendor/*/*LICENSE
 !/pilot/live/vendor/bge/NOTICE.md
@@ -45,3 +46,4 @@ ci-hooks.json
 *.db
 *.db-*
 *.bundle
+/tools/vendor/parser/vue.cjs

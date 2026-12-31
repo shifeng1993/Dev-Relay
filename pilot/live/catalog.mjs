@@ -28,7 +28,7 @@ export const spec={
   respond:[['id','stamp','number','state','answer','source'],'回答本人收到的具体问题，给出事实依据 fact 或缺口 gap。'],
   section:[['id','stamp','product','title','method','goal','boundary','acceptance','front','back','ui'],'提交本人章节。有图板的章节先用图板 stamp，无图板的新章节 stamp 用 new，修改用原章 stamp。评审工号按角色分别填写，多个用逗号隔开。'],
   review:[['id','revision','previous','result','analysis'],'写本人意见。首次 previous 为 new，后续用本人该角色旧 receipt。result 为 agree 或 block。'],
-  approve:[['id','stamp'],'负责人本人确认全部意见后，按当前章节 stamp 确认。'],
+  approve:[['id','stamp'],'负责人本人确认全部意见后，按当前章节 stamp 确认。已授权计划会按变更范围更新，返回 incremental 时先核对差异，不要重复排程。'],
   next:[[], '查询本席位最新任务、问题或证据。无副作用，可重复。'],
   intake:[['text'],'仅记录产品原话，待澄清。'],
   locate:[['topic'],'用户明确确认告警列表后填告警批量导出。'],

@@ -220,13 +220,17 @@ async function execute(plan, { id, call, origin, drive, deployed, page, agent, d
       )
         r.apiConfirmed = true
     }
+  // Structured driver results are emitted by the host's actual assertions.
+  // A legacy boolean alone cannot satisfy individual acceptance criteria.
+  const assertions = Array.isArray(passed) ? passed : undefined
   const evidence = {
+    assertions,
     stamp: plan.stamp,
     tool,
     deployed: await verify(),
     rows,
     errors,
-    business: passed === true ? 'passed' : passed === false ? 'failed' : 'blocked',
+    business: assertions ? (assertions.some(a=>a.result==='failed') ? 'failed' : assertions.some(a=>a.result==='blocked') ? 'blocked' : 'passed') : passed === true ? 'passed' : passed === false ? 'failed' : 'blocked',
   }
   return call('browser', { id, evidence: JSON.stringify(evidence) })
 }
