@@ -158,7 +158,7 @@
   font-size: 12px;
   overflow-wrap: anywhere;
 }
-.br-meta span + span::before {
+.br-meta > span + span::before {
   color: #c5c9d6;
   content: '·';
   margin-right: 10px;
@@ -265,83 +265,152 @@
 .br-target:hover .br-preview .pa-node {
   transform: translateY(-4px) scale(1.035);
 }
-.ov-mat {
-  background:
-    radial-gradient(circle at 16% 20%, #e3e6ff, transparent 44%), linear-gradient(120deg, #f2f3ff, #e7edf8);
-  border-radius: 14px;
-  padding: 24px 12% 0;
-  height: 246px;
-  overflow: hidden;
+.ov-requirements small,
+.ov-tasks small {
+  margin-left: 10px;
+  font-weight: 400;
+  font-size: 13px;
+  color: #70788f;
 }
-.ov-sheet {
-  background: white;
-  border: 1px solid #fff;
-  border-radius: 11px;
-  box-shadow: 0 9px 24px #30388324;
-  min-height: 238px;
-  pointer-events: none;
-  user-select: none;
-}
-.ov-chrome {
+.ov-row {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 10px 13px;
-  border-bottom: 1px solid #f1f2f7;
-}
-.ov-chrome i {
-  background: #daddee;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-}
-.ov-page {
-  padding: 15px 22px 20px;
-  font-size: 13px;
-  color: #353751;
-}
-.ov-note {
-  font-size: 10px;
-  color: #747889;
-  margin: 4px 0 10px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ov-grid > div,
-.ov-inputs,
-.ov-actions {
-  display: flex;
-  font-size: 10px;
-  gap: 7px;
-}
-.ov-grid > div {
-  padding: 5px 8px;
-  border-bottom: 1px solid #f2f3f9;
-}
-.ov-grid > div:first-child {
-  background: #f6f7fe;
-  border-radius: 5px;
-  color: #706f88;
-}
-.ov-grid span,
-.ov-inputs span {
+  gap: 16px;
   min-width: 0;
-  flex: 1;
+  padding: 14px 0;
+}
+.ov-row:first-child {
+  padding-top: 3px;
+}
+.ov-row:last-child {
+  padding-bottom: 0;
+}
+.ov-row + .ov-row {
+  border-top: 1px solid #eeeff6;
+}
+.ov-row .br-cover {
+  width: 94px;
+  height: 58px;
+  flex: none;
+}
+.ov-row .br-frame {
+  padding: 4px 6px;
+  gap: 2px;
+}
+.ov-row .br-frame .br-action {
+  display: none;
+}
+.ov-row .ant-tag {
+  margin: 0;
+}
+.ov-row .ov-name.ant-btn {
+  height: auto;
+  max-width: 100%;
+  padding: 0;
+  font-size: 15px;
+  font-weight: 600;
+  border: none;
+}
+.ov-name span,
+.ov-meta span,
+.ov-work span,
+.ov-work strong {
   text-overflow: ellipsis;
   white-space: nowrap;
   overflow: hidden;
 }
-.ov-actions {
-  margin-top: 10px;
+.ov-meta,
+.ov-work {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
 }
-.ov-actions span,
-.ov-inputs span {
-  border: 1px solid #e7e9f1;
-  border-radius: 4px;
-  padding: 4px 8px;
+.ov-meta {
+  margin-top: 5px;
+  color: #72798c;
+  font-size: 12px;
 }
-.ov-actions span:first-child {
-  color: white;
-  background: #6356e9;
+.ov-meta b {
+  color: #ad5b07;
+  font-weight: 500;
+  flex: none;
+}
+.ov-meta span + span {
+  flex: none;
+}
+.ov-work strong {
+  max-width: 36%;
+  flex: none;
+}
+.ov-work span {
+  color: #51596d;
+  font-size: 13px;
+}
+.pa-events .pa-line > .ant-typography {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.pa-events .pa-line .ant-btn {
+  max-width: 100%;
+  height: 21px;
+}
+.pa-events .ant-avatar {
+  background: #eeecff;
+  color: #6251cc;
+  flex: none;
+}
+.pa-grid .pa-blank {
+  padding: 10px 0 16px;
+}
+.pa-grid .pa-empty-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+.pa-grid .pa-task:first-child {
+  padding-top: 0;
+}
+.pa-grid .pa-task:last-child {
+  padding-bottom: 0;
+}
+.br-meta .ov-handbook.ant-btn,
+.ov-row .ov-handbook.ant-btn {
+  height: auto;
+  font-size: 13px;
+  gap: 4px;
+}
+.br-meta .ov-handbook.ant-btn {
+  font-size: 12px;
+}
+.pa-content .pa-chapter-link.ant-btn {
+  white-space: normal;
+  height: auto;
+  max-width: 100%;
+  text-align: left;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.55;
+}
+@media (max-width: 1130px) {
+  .ov-row {
+    gap: 10px;
+  }
+  .ov-row .br-cover {
+    width: 76px;
+  }
+}
+@media (max-width: 960px) {
+  .pa-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .pa-grid .pa-stack {
+    display: contents;
+  }
+  .pa-grid .ov-tasks {
+    order: -2;
+  }
+  .pa-grid .ov-requirements {
+    order: -1;
+  }
 }

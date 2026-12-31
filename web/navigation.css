@@ -121,13 +121,6 @@
 .pa-managed .pa-line + .pa-line {
   border-top: 1px solid #f0eff4;
 }
-.pa-audit-switch.ant-segmented {
-  margin-bottom: 20px;
-  padding: 4px;
-}
-.pa-audit-switch .ant-segmented-item-label {
-  padding: 2px 18px;
-}
 .pa-home-status {
   display: flex;
   justify-content: flex-end;

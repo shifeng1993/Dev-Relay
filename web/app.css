@@ -1,5 +1,5 @@
 body.portal {
-  min-width: 1000px;
+  min-width: 860px;
   background: #f7f8fb;
 }
 /* Canvas mounts hints directly on body. Ant's default portal adds a wrapper.
@@ -36,6 +36,7 @@ body.portal #notice:not(:empty) {
   background: white;
   z-index: 950;
 }
+body.portal[data-view='canvas'] {min-width:1000px}
 body.portal .journey.pw.canvas {
   height: calc(100dvh - 56px);
 }
@@ -211,11 +212,12 @@ body.portal button:where(.ant-btn) {
 }
 .pa-rail .ant-btn {
   height: 41px;
+  min-height: 32px;
   justify-content: flex-start;
   padding: 0 14px;
   gap: 11px;
   color: #51596c;
-  flex: none;
+  flex: 0 1 auto;
 }
 .pa-rail .ant-btn[aria-current='page'] {
   background: #efedff;
@@ -236,6 +238,15 @@ body.portal button:where(.ant-btn) {
 .pa-rail a .lucide {
   margin-left: auto;
 }
+@media (max-height: 980px) {
+  .pa-app .pa-rail {
+    gap: 2px;
+    padding-block: 16px 10px;
+  }
+  .pa-app .pa-rail .pa-nav-title { margin-bottom: 2px; }
+  .pa-app .pa-rail .ant-divider { margin-block: 7px; }
+  .pa-app .pa-rail .pa-fill { min-height: 6px; }
+}
 .pa-scroll {
   flex: 1;
   min-width: 0;
@@ -248,7 +259,7 @@ body.portal button:where(.ant-btn) {
   animation: pa-in 0.2s ease both;
 }
 .pa-content > .pa-line {
-  margin-bottom: 26px;
+  margin-bottom: 20px;
 }
 .pa-content .ant-card {
   border-color: var(--rule);
@@ -558,7 +569,6 @@ body.portal button:where(.ant-btn) {
   padding-top: 3px;
 }
 .pa-events .ant-btn {
-  max-width: 210px;
   overflow: hidden;
 }
 .pa-events .ant-btn span {
@@ -916,3 +926,15 @@ body.portal button:where(.ant-btn) {
 .pa-inbox .ant-segmented-item-label {padding:3px 15px}
 .pa-inbox .ant-list-item {padding:20px 4px}
 .pa-inbox .ant-list-item:last-child {padding-bottom:0}
+
+@media(max-width: 1000px) {
+  .pa-app .pa-rail {flex-basis: 158px;}
+  .pa-rail a.ant-btn .ant-typography {display:none}
+  .pa-rail .ant-btn {padding-inline:9px;gap:7px;}
+  .pa-head {flex-wrap:wrap}
+  .pa-head > .ant-space {max-width:100%;flex-wrap:wrap}
+  .pa-top .pa-who > div {display:none}
+  .pa-top .pa-elide {max-width:130px}
+  .pa-top .pa-ver {max-width:108px}
+  .pa-content {padding-inline: 16px;}
+}

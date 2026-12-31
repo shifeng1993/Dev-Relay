@@ -299,7 +299,13 @@ async function postComment(item){
   return out
 }
 let viewer='',expiry,liveOpen=false
-let ticket=location.hash.slice(1)
+// Only the project reader uses requirement fragments. Other fragments may be view tickets.
+const readerViews=['development','integration','testing','handover','worklog']
+function readerAnchor(){
+  const parts=location.pathname.split('/')
+  return parts.length===5&&parts[1]==='projects'&&readerViews.includes(parts[4])&&/^#req-[a-zA-Z0-9_.-]+$/.test(location.hash)?location.hash:''
+}
+let ticket=readerAnchor()?'':location.hash.slice(1)
 if(ticket)history.replaceState(null,'',location.pathname)
 async function read(path,key){
   const result=await fetch('/view/'+path,{method:'POST',headers:{Authorization:'Bearer '+key},credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(5000)})

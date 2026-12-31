@@ -56,7 +56,7 @@ async function saveModel(payload){
 }
 // A project has its own home. The selected drawing is independent of navigation.
 let view='projects',routeNote='',focusPoint=null
-const allowedViews=['overview','requirements','designs','technical','collab','activity','changes','knowledge','members','settings','canvas']
+const allowedViews=['overview','requirements','designs',...readerViews,'technical','collab','knowledge','members','settings','canvas']
 let canvasRoute=null
 const modes=['walk','studio','visual','links']
 const currentFlow=()=>field('project').querySelector('.flow-card:not([hidden]) > .journey')
@@ -74,13 +74,15 @@ function pathEntry(){
   if(drawing&&(page!=='requirements'||!modes.includes(mode)))return null
   return {projectNo,projectVersion,page:drawing?'canvas':page,drawing,mode,board}
 }
-function track(replace=false){
+function track(replace=false,chapter){
   if(!portal||!account)return
   const next=routeInfo(),path=pathFor(next)
   const prev=history.state
   if(location.pathname===path&&prev?.patrol===account.recentScope&&prev?.page===view)return
   if(prev?.patrol===account.recentScope)next.from=replace?prev.from:location.pathname
-  history[replace?'replaceState':'pushState'](next,'',path)
+  const anchor=readerViews.includes(view)&&chapter&&/^[a-zA-Z0-9_.-]+$/.test(chapter)
+    ? '#req-'+chapter : readerViews.includes(view)&&location.pathname===path?readerAnchor():''
+  history[replace?'replaceState':'pushState'](next,'',path+anchor)
 }
 function readLayer(flow){
   const layer=flow?.navigation?.()
@@ -148,7 +150,7 @@ async function go(page,drawing,replace=false,point=null,layer=null){
     if(view==='canvas'){document.body.dataset.view=view;display(activityDoc)}
     else paintPortal()
   }else paintPortal()
-  track(replace)
+  track(replace,drawing)
 }
 function clearCanvas(){
   const host=field('project')
@@ -185,6 +187,8 @@ async function projects(replace=false){
 }
 function restoreRoute(entry,replace=true){
   if(entry?.patrol!==account.recentScope)return false
+  if(['activity','changes'].includes(entry.page))entry={...entry,page:'worklog'}
+  if(entry.page==='documents')entry={...entry,page:'development'}
   if(entry.page==='projects'){projects(replace);return true}
   const p=account.projects.find(p=>p.projectNo===entry.projectNo)
   const v=p?.versions.find(v=>v.id===entry.projectVersion)
@@ -267,7 +271,7 @@ const portalActions={
   },
   query:async(op)=>{
     const state=epoch
-    const result=await api('workspace',{...selectedScope(),op})
+    const result=await api('workspace',{...selectedScope(),op,...(op==='read'&&view==='overview'?{includeRecentWork:true}:{})})
     if(epoch!==state)throw Error('stale')
     return result
   },

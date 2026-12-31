@@ -74,8 +74,8 @@ export function peerAsk(s,p,row,all,team,t,who,actor,current,rest,handler){
  const q={number:secret().slice(0,22),topic,question,from:who,to,target:b.key,status:'asking',
   basis:basis(s,p,row,all,t,b),retry,guard:t.claim.guard,checkpoint:t.claim.checkpoint,resources:t.claim.resources,started:t.claim.started,handoff:t.claim.handoff}
  t.peer=q
+ handler.log('peer_ask',row,{plan:p.id,key:t.key,number:q.number,target:q.target,topic,claimedAt:t.claim.claimedAt})
  delete t.claim
- handler.log('peer_ask',row,{plan:p.id,key:t.key,number:q.number,target:q.target,topic})
  return {step:'asking',number:q.number,target:q.target,next:'不转发。用 patrol_watch 等待，查看本需求 focus 引导。其他任务可继续。'}
 }
 export function peerReply(p,row,all,team,who,role,source,rest,handler,views){

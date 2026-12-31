@@ -71,6 +71,9 @@ await trial(async({call,cli,home,repos,restart})=>{
  claim=await take(api,1,q.number)
  await assert.rejects(publish(claim,{interfaces:JSON.stringify([{...contract[0],path:'/bad'}])}),/contract_mismatch/)
  await publish(claim)
+ const logs=admin('documents').items.find(item=>item.id===id).chapters.log
+ assert.ok(logs.some(e=>e.start<=e.end&&e.work.includes('按处理人字段筛选')))
+ assert.ok(logs.some(e=>e.start<=e.end&&e.status==='待答复'))
  const view=admin('technical')
  const published=view.documents.find(d=>d.route===api.route)
  assert.equal(published.status,'published')

@@ -1,3 +1,4 @@
+import {projectDocuments,recentWork} from './project-documents.mjs'
 import {ciVersions} from './ci.mjs'
 import {webShowcases} from './delivery.mjs'
 import {technicalControl,template,setTemplate} from './technical.mjs'
@@ -251,6 +252,12 @@ export function control(db,me,body){
   }
   return transact(space(scope),scope,(store,s)=>{
     const b=s.book
+    if(op==='documents'){
+      check(b,'book_required')
+      // Only an authorized browser session can read project management changes.
+      const audit=manage?db.prepare('SELECT actor,action,at,detail FROM project_audit WHERE project=? ORDER BY seq').all(no):[]
+      return projectDocuments(db,s,team(db,no).roles,who,undefined,audit)
+    }
     if(['technical','tech_version','tech_review'].includes(op)){
       check(b,'book_required')
       const canReview=manage||member?.roles.some(r=>['pm','front','back','devtest'].includes(r))
@@ -281,11 +288,12 @@ export function control(db,me,body){
       const config=manage?{...full,routes:rights.routes?full.routes:[]}:rights.routes?{routes:full.routes,stamp:full.stamp}:null
       const people=manage?Object.fromEntries([...new Set(roles.flatMap(r=>config.roster[r]))].map(id=>
         [id,db.prepare('SELECT name,department FROM directory_people WHERE staff=?').get(id)??{}])):{}
+      const audit=manage?db.prepare('SELECT * FROM project_audit WHERE project=? ORDER BY seq DESC LIMIT 16').all(no):[]
       return {...scope,showcases:s.delivery?webShowcases(db,s,team(db,no).roles):[],...(rights.routes?{baselines:ciVersions(s,baselines(s,components(db,s)))}:{}),designUpdates:designs(b,who).filter(x=>x.unread).length,title:b.title,manage,rights,config,people,knowledge:inspect(b,true),maintenance:{
           pending:b.recheck??[],sources:Object.values(b.gitTracks??{}).map(({history,...info})=>info)
         },norms:b.norms,implementation:b.implementation,
         history:b.journal.filter(x=>x.op==='knowledge').slice(-24).reverse(),
-        audit:manage?db.prepare('SELECT * FROM project_audit WHERE project=? ORDER BY seq DESC LIMIT 16').all(no):[]}
+        audit,...(body.includeRecentWork===true?{recentWork:recentWork(db,b,who,[...audit].reverse())}:{})}
     }
     if(op==='adopt'){
       check(rights.norms,'no_access')

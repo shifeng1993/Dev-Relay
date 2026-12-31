@@ -16,7 +16,7 @@ hub = ['pilot/live/concurrency.mjs','tools/build-matrix.mjs','pilot/live/accepta
        'pilot/norms.example.json','pilot/implementation.example.json']
 hub += ['pilot/live/'+name for name in """
 background.mjs vendor/tweetnacl/nacl-fast.min.cjs vendor/tweetnacl/LICENSE
-collab.mjs today.mjs incremental.mjs relay.mjs control.mjs git-context.mjs git-push.mjs retrieval.mjs knowledge-index.mjs server.mjs accounts.mjs core.mjs book.mjs impact.mjs directory.mjs
+collab.mjs today.mjs incremental.mjs relay.mjs control.mjs topic-labels.mjs handbook.mjs project-documents.mjs git-context.mjs git-push.mjs retrieval.mjs knowledge-index.mjs server.mjs accounts.mjs core.mjs book.mjs impact.mjs directory.mjs
 vendor/ldapts/index.mjs vendor/ldapts/LICENSE
 ui/app.js ui/app.css ui/excel-worker.js ui/NOTICES.txt identity.js identity.css status.js status.html studio-server.mjs
 voice-points.mjs personal.mjs coordinator.mjs points.mjs discussion.mjs
@@ -31,7 +31,7 @@ hub += ['patrol-hub.service','pilot/live/remote.mjs','pilot/live/routing.mjs','p
         'pilot/flow-impact.example.json']
 hub += ['pilot/live/'+n for n in ['designs.mjs','semantic.mjs','semantic-worker.mjs']]
 hub += ['pilot/live/vendor/bge/'+n for n in ['runtime.mjs','model_quantized.onnx','vocab.txt','BGE-LICENSE','ORT-LICENSE','ort-wasm-simd-threaded.mjs','ort-wasm-simd-threaded.wasm','NOTICE.md']]
-name = 'Patrol-Hub-v5.19.1-rc.1'
+name = 'Patrol-Hub-v5.20.0-rc.1'
 # Keep ZIP names portable across extractors with different locale settings.
 for path in [name, *shared, *hub]:
     if not path.isascii():

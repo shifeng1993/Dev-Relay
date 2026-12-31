@@ -22,9 +22,12 @@ function probesFor(text) {
   const status=text.match(/^(?:接口|请求)?(?:应)?(?:返回|响应)\s*(?:HTTP|状态码为?)\s*([1-5]\d\d)$/i)
   return count||status?{equals:Number((count??status)[1])}:{}
 }
-export function selfTestPlan(p,row,build) {
-  const clauses = row.acceptance.split(/[。；;\n]+|(?=\s+\d+[、)）]\s*)/u)
+export function acceptanceClauses(text) {
+  return text.split(/[。；;\n]+|(?=\s+\d+[、)）]\s*)/u)
     .map(v=>v.trim().replace(/^(?:[-*]\s+|\d{1,3}(?:[、)）]|\.(?!\d)))\s*/,'').trim()).filter(Boolean)
+}
+export function selfTestPlan(p,row,build) {
+  const clauses = acceptanceClauses(row.acceptance)
   const cases = [...new Set(clauses)].map(expected=>{
     const [kind,,action] = probes.find(([,re])=>re.test(expected))
     return {caseId:'AC-'+hash([row.id,expected]).slice(0,16),kind,action,expected,...probesFor(expected)}

@@ -53,6 +53,11 @@ await trial(async env=>{
  const {document}=await call('product','document')
  assert(!JSON.stringify(document).includes('"others":"peers"'))
  assert.equal(document.history.filter(e=>e.op==='sync_repair').length,1)
+ const log=(await call('product','document',{stage:'log',id})).markdown
+ assert.match(log,/提供联调版本.*第 1 轮/)
+ assert.match(log,/退回联调版本.*待修复/)
+ assert.match(log,/接受联调版本.*第 2 轮.*已确认/)
+ assert(!log.includes(next.version))
  console.log('PASS · 真实 MCP 跨 Hub 重启保留定向修复请求，双端换票、旧候选失效、工作区基线隔离')
  const change=join(env.home,'changed.json')
  writeFileSync(change,JSON.stringify({product:['001'],front:['002'],back:['003'],ui:['003'],devtest:['005']}))

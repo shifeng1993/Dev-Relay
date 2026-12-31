@@ -26,6 +26,18 @@ node run.mjs serve --admin 001
 
 以后使用 `node run.mjs serve` 启动。`--admin` 会整体替换管理员名单。浏览器打开启动日志中的地址，登录后创建项目，在「MCP 服务」取得个人配置。部署和语音接入见 [HTTP 与 HTTPS 网关部署](deployment.md)。
 
+## v5.20 在 Hub 和 Agent 中阅读同一份手册
+
+「项目概览」优先列出与本人待办相关的需求，并显示最近五条工作记录。从概览或需求列表点击「手册」，也可点击工作日志中的需求名称，直达对应章节。
+
+在左侧切换开发手册、联调文档、研发自测和交付时保留当前需求。目录支持按序号、标题、需求编号搜索，点击结果后定位。下载可选 Markdown 或离线 HTML，下载单条前请核对菜单里的需求编号和标题。
+
+「工作日志」自动汇总 Hub 收到的需求协作、设计稿、开发、自测和知识库变更，具备成员管理权限的用户还可在网页查看项目管理记录。默认显示团队，可按人员、日期范围、需求筛选，切换「个人」只看本人。下载沿用当前筛选。按 UTC+8 的开始日期分组，耗时表示任务领取至回填、提问或交接的间隔。单点事件只显示记录时间。
+
+Agent 可用 `patrol_document` 传 `stage=log` 查看团队日志，传 `view=mine` 查看本人日志。可选 `id` 和 `from`、`to`（YYYY-MM-DD，含首尾两日），团队视角可用 `person` 精确匹配日志显示名。
+
+Agent 复用现有 MCP。调用 `patrol_document` 时沿用当前 `contextId`，传 `stage` 和需求 `id` 可只取一个章节。阶段可选 `development`、`integration`、`testing`、`handover`、`log`。省略 `id` 读取该阶段全部需求，同时省略两个参数仍返回原 PRD 和修订历史。引用时用项目、版本、需求编号和原条号，章节序号仅供阅读。
+
 ## v5.19.1 写入恢复与个人模型撤权
 
 沿用现有 MCP、账号和数据目录。先升级 Hub。已用本地适配器的开发机同步新版工具并重开宿主会话，无需新增配置或后台进程。
@@ -80,7 +92,7 @@ node run.mjs serve --admin 001
 - **资料范围**　只读 Git 跟踪的 AGENTS.md、CLAUDE.md、CODEBUDDY.md、常见 rules 目录、.mdc、skills 目录内的 SKILL.md、CodeWiki 和技术设计模板。按目录、常见 globs 和任务关键词筛选。单次最多给 14 项，每项最多两个短片段，附文件、行号、内容摘要和 Git 提交号。工作区有未提交修改时参考 `clean`，不能把本地内容当成已发布版本。
 - **维护与冲突**　MCP 进程内复用未变文件的解析结果。下次查询或领取时自动反映修改、移动和删除。分页条数、缩进和包管理器约定出现明显差异时给出双方出处，指定文件时还会比对可识别的分页常量。只提示可能冲突，不替人改规则或业务代码。Skill 只提供适用说明和出处，附件脚本不会自动运行。
 - **团队共享**　已有权限的本地适配器在 `patrol_capture` 或 `patrol_sync` 成功后核对映射、分支、干净状态和已推送的提交。通过现有 inventory 同步文件相对路径、类型、行号、摘要指纹和标准章节键，最多 256 项，优先模板和规范。文件名对有权限的开发成员可见。自动索引不上传正文，不改项目知识库中手工发布的内容。若分支推进且 Hub 已接收新提交，旧目录会停止参与检索。纯 HTTP MCP 通过 `repositoryKnowledge` 给出当前分支的来源线索，文件内容由有权限的宿主在本机读取。无本机读取能力时无法独立扫描工作区。
-- **后端设计**　识别路径或文件名中带“模板”或 template 的技术、设计、架构和接口模板。支持 Markdown、TXT 和 Word .docx 正文。文本文件最多 512 KiB，Word 文件最多 5 MiB，主体 XML 最多 4 MiB。仅当没有人工设置过项目模板、当前服务仓库有唯一仓库级模板且至少匹配两个标准章节时，新计划按识别顺序生成章节，缺项自动补齐。沿用标准标题，原始正文、排版和宏不导入。多份模板或模块级模板作为参考。已生成的设计保留原快照。
+- **接口设计**　识别路径或文件名中带“模板”或 template 的技术、设计、架构和接口模板。支持 Markdown、TXT 和 Word .docx 正文。文本文件最多 512 KiB，Word 文件最多 5 MiB，主体 XML 最多 4 MiB。仅当没有人工设置过项目模板、当前服务仓库有唯一仓库级模板且至少匹配两个标准章节时，新计划按识别顺序生成章节，缺项自动补齐。沿用标准标题，原始正文、排版和宏不导入。多份模板或模块级模板作为参考。已生成的设计保留原快照。
 - **自检**　从业务仓库可选运行 `node /path/to/tools/patrol-agent.mjs knowledge "查询筛选" src/views/List.vue`。省略最后一个参数按当前目录筛选。源码构建后运行 `node tools/check-project-knowledge.mjs`。日常无需运行这两个命令。
 
 ## v5.16.1 企业组件库和 Showcase
@@ -254,9 +266,9 @@ node /path/to/tools/patrol-agent.mjs components "选择部门后筛选列表"
 
 源码自检用 `node tools/check-showcase.mjs`。可将 `RELAY_VUE_MODULES` 设为已安装 Vue 3、React 18、react-dom、Vite 6、Rsbuild 1 和对应 Vue 插件的测试依赖目录，指定 `CHROME_PATH`，验证四种组合。安装 antd 5 时额外检查 React 的真实标签与输入框。
 
-## v5.9 后端设计与前端演示
+## v5.9 接口设计与前端演示
 
-在项目左侧打开「后端设计」。有项目规范写权限的成员可导入一次团队模板，同一项目的新计划共用。Markdown 和 UTF-8 文本优先，Word 请使用 .docx。浏览器只提取正文和常见标题，表格会转为段落，图片和版式不保留。文件最大 5 MB，正文最多 32000 字。请先移除凭据、客户数据和样例中的真实值。
+在项目左侧打开「接口设计」。有项目规范写权限的成员可导入一次团队模板，同一项目的新计划共用。Markdown 和 UTF-8 文本优先，Word 请使用 .docx。浏览器只提取正文和常见标题，表格会转为段落，图片和版式不保留。文件最大 5 MB，正文最多 32000 字。请先移除凭据、客户数据和样例中的真实值。
 
 常见 Markdown 标题会自动匹配章节。若需固定插入位置，可在模板相应段落内使用以下占位符。未匹配的内容会附在文末。
 
@@ -335,6 +347,7 @@ node C:\DevRelay\tools\patrol-agent.mjs workspace
 ## 本地验证
 
 ```sh
+node tools/check-documents.mjs
 node tools/check-technical.mjs
 node tools/check-baseline.mjs
 node tools/check-adapters.mjs

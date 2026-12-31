@@ -596,36 +596,6 @@ export function Handoffs({ items }) {
   )
 }
 
-export const eventLabels = {
-  change: '提出变更',
-  resolve_change: '回填核实结果',
-  assign_change: '指定负责人',
-  route: '分派澄清点',
-  comment: '添加标注',
-  reply: '回复讨论',
-  deliver: '处理标注',
-  verify_for: '记录研发自测',
-  verify: '记录研发自测',
-  consult: '提出问题',
-  respond: '提供依据',
-  compose: '更新需求',
-  remove_requirement: '删除需求',
-  restore_requirement: '恢复需求',
-  flow: '生成流程',
-  remark: '走查意见',
-  address: '处理意见',
-  prototype: '生成原型',
-  feedback: '记录意见',
-  accept: '确认原型',
-  visual: '更新设计稿',
-  section: '修订章节',
-  ask: '登记问题',
-  decide: '决策变更',
-  review: '提交意见',
-  approve: '定稿',
-  knowledge: '更新资料',
-  dependency: '关联项待重核',
-}
 function Panel({ tab, scope, roleNames, api, close, focusKey, selector, dirtyRef, guard }) {
   const access = tab === 'key'
   const initialOp = access ? 'key_status' : 'mine'

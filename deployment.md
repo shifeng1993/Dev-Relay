@@ -1,4 +1,4 @@
-# 巡检台 Hub 5.19.1-rc.1 部署
+# 巡检台 Hub 5.20.0-rc.1 部署
 
 **没有域名时**　同机 Nginx 可使用 [IP 自签工具](ip-https/README.md)，入口为 https://内网IPv4:8443 。使用生成的 patrol.conf 即可，跳过下面的域名站点安装步骤。
 

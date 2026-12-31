@@ -1,3 +1,5 @@
+import {projectDocuments} from './project-documents.mjs'
+import {documentPages,markdown,stages} from './handbook.mjs'
 import {ciHooks,ciVersions} from './ci.mjs'
 import {componentDocs} from './technical.mjs'
 import {components,overview,recordInventory} from './baseline.mjs'
@@ -312,7 +314,7 @@ function dispatch(config,path,token,header,body,route,shutdown,remoteCall=false)
   if(path==='/v1/stage'){
     check(token===config.admin&&['health','down'].includes(body.op),'unauthorized')
     if(body.op==='down')shutdown()
-    return {version:'5.19.1-rc.1',url:config.publicUrl||config.url,status:body.op==='down'?'stopping':'Hub READY',auth:config.directory?'ldap':'employee-session'}
+    return {version:'5.20.0-rc.1',url:config.publicUrl||config.url,status:body.op==='down'?'stopping':'Hub READY',auth:config.directory?'ldap':'employee-session'}
   }
   if(path==='/v1/pair')return accounts(root,db=>session(db,token,body))
   check(['/v1/requirement','/v1/visual'].includes(path)&&['cli','mcp'].includes(route),'unauthorized')
@@ -355,6 +357,14 @@ function dispatch(config,path,token,header,body,route,shutdown,remoteCall=false)
         return {products:ciVersions(s,overview(s,components(auth,s)))}
       if(remoteCall&&s.book&&p.args[0]==='inventory')
         return recordInventory(s,session.source,captureInfo(auth,scope,employeeNo,p.role,s.book),p.args)
+      if(remoteCall&&s.book&&p.args[0]==='document'&&p.args.length>1){
+        const [,stage,id,filter]=p.args
+        check(Object.hasOwn(stages,stage),'invalid_args')
+        const data=projectDocuments(auth,s,team(auth,scope.projectNo).roles,employeeNo,id)
+        check(!id||data.items.length,'focus_mismatch')
+        const {title,pages}=documentPages(data,null,stage,{...filter,id})
+        return {...scope,edition:data.edition,stage,id,markdown:markdown(title,pages)}
+      }
       if(remoteCall&&s.book&&p.args[0]==='delivery')
         return delivery(auth,s,team(auth,scope.projectNo).roles,employeeNo,p.args[1],session.source)
       if(remoteCall&&s.book&&['browser','integration','showcase','technical','tech_save','plan','schedule','design_review','recover','build_take','build_update','build_test','peer_ask','peer_reply','peer_cancel'].includes(p.args[0]))
@@ -553,7 +563,7 @@ async function serve(c){
       if(req.url==='/mcp')return await rpc(req,res)
       if(lan&&req.url==='/view/personal')throw Error('http_local_only')
       if(req.method==='GET'&&(['/','/status','/status.js','/healthz'].includes(req.url)||/^\/projects(?:\/[a-zA-Z0-9_.-]{1,64}){0,6}$/.test(req.url))){
-        if(req.url==='/healthz')return reply(200,{status:'Hub READY',version:'5.19.1-rc.1',uptimeSeconds:Math.floor(process.uptime())})
+        if(req.url==='/healthz')return reply(200,{status:'Hub READY',version:'5.20.0-rc.1',uptimeSeconds:Math.floor(process.uptime())})
         const js=req.url==='/status.js'
         res.writeHead(200,{'content-type':(js?'application/javascript':'text/html')+'; charset=utf-8','cache-control':'no-store',
           'content-security-policy':"default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self' "+edge.origin.replace(/^http/,'ws')+"; img-src blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'",
@@ -643,7 +653,7 @@ async function serve(c){
   process.once('SIGTERM',stop);process.once('SIGINT',stop)
   await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(c.port,c.a,resolve)})
   worker.recover();worker.router.recover()
-  console.log('Hub READY · v5.19.1-rc.1 · '+c.port)
+  console.log('Hub READY · v5.20.0-rc.1 · '+c.port)
 }
 const admin=(c,op)=>post({...c,token:c.admin},'stage',{op})
 // One explicit LAN deployment. Never guess between multiple interfaces or
@@ -700,7 +710,7 @@ async function deploy(args,foreground=false){
   }
   return bootstrap(await manage('up',[]))
   async function bootstrap(hub){
-    check(hub.version==='5.19.1-rc.1'&&hub.auth==='ldap','wrong_hub_version')
+    check(hub.version==='5.20.0-rc.1'&&hub.auth==='ldap','wrong_hub_version')
     if(!solo&&!teamFile)return {...hub,web:entry+'/',mcp:entry+'/mcp'}
     const scope=['PRD-001','R15']
     const dir=space(scopeOf(...scope))
@@ -826,7 +836,7 @@ export async function manage(op,args){
   }
   check(existsSync(join(dir,'workspace.sqlite')),'scope_missing')
   if(op==='knowledge'){
-    check((await admin(c,'health')).version==='5.19.1-rc.1','wrong_hub_version')
+    check((await admin(c,'health')).version==='5.20.0-rc.1','wrong_hub_version')
     const pack=args.length===4?JSON.parse(readFileSync(args[3],'utf8').replace(/^\uFEFF/,'')):null
     return transact(dir,scope,(_,s)=>{
       check(s.book,'book_required')

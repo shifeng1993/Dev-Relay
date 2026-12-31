@@ -1,3 +1,5 @@
+import { topics, topicTitle, encodedTopic, unsafe, customTopic } from '../pilot/live/topic-labels.mjs'
+export { topicTitle }
 import React, { useState, useEffect, useRef } from 'react'
 import {
   Alert,
@@ -17,7 +19,6 @@ import {
   Spin,
   Table,
   Tag,
-  Timeline,
   Tooltip,
   Typography,
   Upload,
@@ -33,7 +34,6 @@ import { acceptKnowledge, formats, checkDocuments, readKnowledgeFile } from './k
 const titles = {
   norms: '知识库文档',
   implementation: '代码资料',
-  history: '变更记录',
   team: '成员与角色',
   permissions: '角色权限',
   routes: '仓库与分支',
@@ -260,8 +260,6 @@ export function Workspace({ initial = 'norms', selection, api, close, focusTopic
               <Permissions {...props} />
             ) : tab === 'routes' ? (
               <Routes {...props} />
-            ) : tab === 'history' ? (
-              <HistoryPanel data={data} />
             ) : editing ? (
               <Editor {...props} />
             ) : (
@@ -620,56 +618,8 @@ function Tile({ item, lib }) {
     </Card>
   )
 }
-const topics = {
-  'display.pageSize': '每页条数',
-  'display.page': '页面展示',
-  'display.layout': '页面布局',
-  'display.copy': '界面文案',
-  'display.defaultDevice': '默认设备',
-  'business.retention': '文件保留期限',
-  'business.exportScope': '导出范围',
-  'business.exportFormat': '导出格式',
-  'business.exportLimit': '导出数量限制',
-  'business.historyEntry': '历史记录入口',
-  'permission.history': '历史记录查看权限',
-  'permission.owner': '数据归属权限',
-  'permission.export': '导出权限',
-  'technical.quota': '资源配额',
-  'technical.export': '导出实现',
-  'technical.i18n': '国际化',
-}
 const categories = { business: '业务规则', display: '界面展示', permission: '权限', technical: '技术约定' }
 const topicPattern = /^(display|business|permission|technical)\.[A-Za-z][A-Za-z0-9._-]{0,62}$/
-const encodedTopic = /^(display|business|permission|technical)\.u1_([A-Za-z0-9_-]+)$/
-const unsafe =
-  /[<>\x00-\x1f]|https?:\/\/|(?:password|passwd|token|api[_-]?key|secret|密码|密钥)\s*[:=：]|[A-Z]:[\\/]|\/Users\/|\/home\/|-----BEGIN|\bsk-[\w-]{10,}|bearer\s+\S+/i
-
-// The server uses stable ASCII topic IDs for routing and comparison. Preserve all
-// existing IDs. New short labels round-trip without a second project dictionary.
-function customTopic(category, title) {
-  if (!title || unsafe.test(title)) return ''
-  const name = btoa(String.fromCharCode(...new TextEncoder().encode(title)))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replace(/=+$/, '')
-  return category + '.u1_' + name
-}
-export function topicTitle(topic) {
-  if (Object.hasOwn(topics, topic)) return topics[topic]
-  const match = encodedTopic.exec(topic)
-  if (match) {
-    try {
-      const raw = atob(match[2].replaceAll('-', '+').replaceAll('_', '/'))
-      const label = new TextDecoder('utf-8', { fatal: true }).decode(
-        Uint8Array.from(raw, (c) => c.charCodeAt(0)),
-      )
-      if (customTopic(match[1], label) === topic) return label
-    } catch {
-      /* Unknown IDs remain readable and editable as supplied. */
-    }
-  }
-  return topic
-}
 
 export function ExportSnapshot({ data, tab }) {
   const pack = data[tab]
@@ -1207,57 +1157,5 @@ function Editor({ data, tab, mark, notify, save, confirm, cancel, focusTopic }) 
         </Form.Item>
       </Form>
     </div>
-  )
-}
-
-export function HistoryPanel({ data }) {
-  const rows = data.history.map(({ id, time, employeeNo, revision, record: r }) => ({
-    time,
-    actor: employeeNo,
-    title: titles[id] + ' · 修订 ' + revision,
-    text: [
-      r.baseline,
-      r.copiedFrom ? '复制自 ' + r.copiedFrom.version + ' 修订 ' + r.copiedFrom.revision : '',
-      r.invalidated ? (r.invalidated.incomplete ? '变更清单不完整，暂停本分支引用' : '文件有改动，暂停相关引用') : '',
-      r.invalidated?.repository,
-      r.invalidated?.branch,
-      r.capture?.repository,
-      r.capture?.branch,
-      r.capture?.commit,
-      r.changed.map(topicTitle).join('、'),
-      r.touched?.length ? '复核 ' + r.touched.map((x) => x.id).join('、') : '',
-    ]
-      .filter(Boolean)
-      .join(' · '),
-  }))
-  for (const r of data.audit)
-    rows.push({ time: r.at, actor: r.actor, title: titles[r.action] ?? '创建版本', text: r.detail })
-  return (
-    <>
-      <Heading
-        title={titles.history}
-        desc={'显示本版本最近 24 次知识变更' + (data.manage ? '和本项目最近 16 次网页管理操作' : '') + '。'}
-      />
-      {!rows.length ? (
-        empty('暂无变更记录。')
-      ) : (
-        <Timeline
-          style={{ paddingTop: 10 }}
-          items={rows
-            .sort((a, b) => b.time.localeCompare(a.time))
-            .map((r) => ({
-              children: (
-                <Flex vertical gap={4}>
-                  <Text strong>{r.title}</Text>
-                  <Text>{r.text}</Text>
-                  <Text type="secondary">
-                    {new Date(r.time).toLocaleString()} · {r.actor ?? '管理端'}
-                  </Text>
-                </Flex>
-              ),
-            }))}
-        />
-      )}
-    </>
   )
 }

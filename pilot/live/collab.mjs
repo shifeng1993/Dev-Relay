@@ -108,7 +108,7 @@ export function lease(s,t,actor,duration=180000,ticket=secret()){
   check(!(meta.until>Date.now()&&meta.basis===hash(basis(s))),'task_taken')
   delete meta.completed;delete meta.receipt;delete meta.closed
   if(!['personal','offline'].includes(actor))delete meta.attempt
-  Object.assign(meta,{actor,until:Date.now()+duration,proof:hash(ticket),basis:hash(basis(s))})
+  Object.assign(meta,{actor,claimedAt:Date.now(),until:Date.now()+duration,proof:hash(ticket),basis:hash(basis(s))})
   return {ticket,until:meta.until,task:packet(s,t)}
 }
 // An offline lookup can only attach excerpts from this claim to its owner's pending task.
@@ -143,6 +143,8 @@ export function finish(db,s,team,who,role,actor,args,via){
     t.kind==='point'?['answer_point',t.id,String(t.number),t.ref]:
     ['respond',t.id,stamp(ownerOf(s,t.id)),String(t.number)]
   const out=handler.act([...command,result,answer,source])
+  const event=out.receipt&&s.book.journal.findLast(e=>e.receipt===out.receipt)
+  if(event&&m.claimedAt&&!event.claimedAt&&Date.parse(event.time)>=m.claimedAt)event.claimedAt=m.claimedAt
   Object.assign(m,{until:0,completed:digest,receipt:out.receipt,closed:Date.now()})
   return out
 }

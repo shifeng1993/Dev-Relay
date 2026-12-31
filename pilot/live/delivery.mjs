@@ -472,6 +472,7 @@ export function work(db,s,team,who,role,context,fp,args,handler,storage){
    attempts[proof]=Date.now()+86400000
    if(t.result){delete t.result;delete p.test;t.attempt++}
    t.claim={actor,contractStamp:contractStamp(p,t),inputs:inputs(p,t),member:who,request:proof,nonce:secret(),until:Date.now()+300000}
+   t.claim.claimedAt=Date.now()
    t.claim.started=s.workOrder??0
    if(t.handoff){
     t.claim.handoff={summary:t.handoff.summary,receipt:t.handoff.receipt}
@@ -577,7 +578,7 @@ export function work(db,s,team,who,role,context,fp,args,handler,storage){
   if(action==='handoff'){
    check(!t.claim.guard?.draft,'code_plan_changed')
    checkpoint(t,summary)
-   const receipt=handler.log('build_handoff',row,{plan:p.id,key,attempt:t.attempt})
+   const receipt=handler.log('build_handoff',row,{plan:p.id,key,attempt:t.attempt,claimedAt:t.claim.claimedAt})
    t.handoff={summary,actor,digest,receipt}
    delete t.claim
    return {step:'released',receipt}
@@ -638,7 +639,7 @@ export function work(db,s,team,who,role,context,fp,args,handler,storage){
   syncDocument(db,s,p,t,who,record)
   reserve(owners,t,t.kind==='contract'?contractKeys(record.interfaces??[]):fileKeys(JSON.stringify([source.split('#')[0]])))
   t.claim.published=s.workOrder=(s.workOrder??0)+1
-  const receipt=handler.log('build_result',row,record)
+  const receipt=handler.log('build_result',row,{...record,claimedAt:t.claim.claimedAt})
   t.result={...record,receipt}
   if(t.priorContract){
    const previous=t.priorContract

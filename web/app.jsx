@@ -1,7 +1,10 @@
 import { Showcase } from './Showcase.jsx'
+import { ProjectDocuments } from './ProjectDocuments.jsx'
 import { Technical } from './Technical.jsx'
 import { Designs } from './Designs.jsx'
-import { GalleryHorizontalEnd } from 'lucide-react'
+import { requirementState } from '../pilot/live/handbook.mjs'
+import { stages, documentStages } from './documentExport.js'
+import { BookOpenText, GalleryHorizontalEnd, NotebookText, Cable, PackageCheck } from 'lucide-react'
 import { ProjectArt } from './ProjectArt.jsx'
 import { singlePrototype } from './SinglePrototype.jsx'
 import { RecycleBin } from './RecycleBin.jsx'
@@ -73,11 +76,11 @@ import {
 import './app.css'
 import './navigation.css'
 import './boards.css'
-import { FileSpreadsheet, Trash2, Bell, ShieldCheck, Activity } from 'lucide-react'
+import { FileSpreadsheet, Trash2, Bell, ShieldCheck } from 'lucide-react'
 import { Knowledge } from './Knowledge.jsx'
 import { Members } from './Organization.jsx'
-import { Workspace, HistoryPanel } from './Workspace.jsx'
-import { Account, Task, Handoffs, eventLabels as actions } from './Account.jsx'
+import { Workspace } from './Workspace.jsx'
+import { Account, Task, Handoffs } from './Account.jsx'
 import { mountCanvas } from './Canvas.jsx'
 import './canvas.css'
 
@@ -113,13 +116,16 @@ const pages = {
   overview: ['项目概览', LayoutGrid],
   requirements: ['需求与原型', PanelsTopLeft],
   designs: ['UI 设计稿', GalleryHorizontalEnd],
-  technical: ['后端设计', FileText],
+  development: [stages.development, BookOpenText],
+  integration: [stages.integration, Cable],
+  testing: [stages.testing, ClipboardCheck],
+  handover: [stages.handover, PackageCheck],
+  worklog: [stages.log, NotebookText],
+  technical: ['接口设计', FileText],
   collab: ['我的协作', MessagesSquare],
-  activity: ['项目动态', Activity],
   knowledge: ['项目知识库', BookOpen],
   members: ['项目成员', Users],
   settings: ['项目设置', Settings2],
-  changes: ['项目动态', Activity],
 }
 const icon = (Icon, size = 17) => <Icon size={size} strokeWidth={1.8} />
 const item = (key, label, Icon, fn) => ({ key, label, icon: Icon && icon(Icon), onClick: fn })
@@ -431,7 +437,7 @@ function Rail() {
         key={key}
         type="text"
         icon={icon(I, 18)}
-        aria-current={key === (d.view === 'changes' ? 'activity' : d.view) ? 'page' : undefined}
+        aria-current={key === d.view ? 'page' : undefined}
         onClick={() => a.go(key)}
       >
         {label}
@@ -445,14 +451,19 @@ function Rail() {
       <Text type="secondary" className="pa-nav-title">
         项目工作
       </Text>
-      {['overview', 'requirements', 'designs', 'technical', 'collab', 'knowledge', 'activity'].map(entry)}
+      {['overview', 'requirements', 'designs', 'technical', 'worklog', 'collab', 'knowledge'].map(entry)}
+      <Divider />
+      <Text type="secondary" className="pa-nav-title">
+        研发流程
+      </Text>
+      {documentStages.map(entry)}
       <Divider />
       <Text type="secondary" className="pa-nav-title">
         团队
       </Text>
       {entry('members')}
-      <div className="pa-fill" />
       {(store?.rights?.routes || store?.rights?.team) && entry('settings')}
+      <div className="pa-fill" />
       <Divider />
       <HubStatus />
     </nav>
@@ -772,49 +783,91 @@ function RequirementDialog({ close, importing = false }) {
     </Modal>
   )
 }
-function OverviewCover() {
-  const { boards, a } = usePortal()
-  const page = boards.find((b) => b.prototype?.pages?.length)?.prototype.pages[0]
+function RequirementState({ board }) {
+  const state = requirementState(board)
+  const color = ['已确认', '原型已确认'].includes(state)
+    ? 'green'
+    : ['澄清中', '待补充'].includes(state)
+      ? 'blue'
+      : 'orange'
   return (
-    <Card title="需求与原型" extra={<Link onClick={() => a.go('requirements')}>查看全部</Link>}>
-      {page ? (
-        <div className="ov-mat" aria-label="首个原型缩略图">
-          <div className="ov-sheet">
-            <div className="ov-chrome">
-              <i />
-              <i />
-              <i />
-            </div>
-            <div className="ov-page">
-              <strong>{page.title}</strong>
-              <div className="ov-note">{page.hint}</div>
-              {page.fields?.length ? (
-                <div className="ov-grid">
-                  {[page.fields, ...(page.rows || []).slice(0, 3)].map((row, i) => (
-                    <div key={i}>
-                      {page.fields.slice(0, 4).map((field, k) => (
-                        <span key={field + k}>{String(row?.[k] ?? row?.[field] ?? '')}</span>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="ov-inputs">
-                  {(page.inputs || []).slice(0, 3).map((f, i) => (
-                    <span key={i}>{f.label}</span>
-                  ))}
-                </div>
-              )}
-              <div className="ov-actions">
-                {page.actions?.slice(0, 3).map((x, i) => (
-                  <span key={i}>{x.label}</span>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
+    <Tag color={color} bordered={false}>
+      {state}
+    </Tag>
+  )
+}
+
+function HandbookLink({ board }) {
+  const { a } = usePortal()
+  return (
+    <Button
+      className="ov-handbook"
+      type="link"
+      size="small"
+      icon={icon(BookOpenText, 15)}
+      aria-label={'打开开发手册 ' + board.id}
+      onClick={() => a.go('development', board.id)}
+    >
+      手册
+    </Button>
+  )
+}
+
+function VersionRequirements() {
+  const { boards, a, d, open, tasks } = usePortal()
+  const waiting = new Set(tasks.filter(needsAttention).map((t) => t.id))
+  const changed = new Set(d.doc.events.map((e) => e.id))
+  const rows = new Map(boards.map((b) => [b.id, b]))
+  const ordered = [...new Set([...waiting, ...changed, ...rows.keys()])]
+    .map((id) => rows.get(id))
+    .filter(Boolean)
+    .slice(0, 4)
+  return (
+    <Card
+      className="ov-requirements"
+      title={
+        <>
+          本版需求<small>{boards.length} 条</small>
+        </>
+      }
+      extra={<Link onClick={() => a.go('requirements')}>查看全部</Link>}
+    >
+      {!boards.length ? (
+        <Blank text={d.doc.product ? '当前版本还没有需求' : '等待产品成员发起需求澄清'} Icon={PanelsTopLeft}>
+          {d.doc.product && <Link onClick={() => a.go('requirements')}>前往需求与原型</Link>}
+        </Blank>
       ) : (
-        <Blank text="当前版本暂无原型" Icon={FileText} />
+        ordered.map((board) => {
+          const title = titleOf(board)
+          return (
+            <div className="ov-row" key={board.id}>
+              <BoardCover board={board} />
+              <div className="pa-fill">
+                <Button
+                  type="text"
+                  className="ov-name"
+                  title={title}
+                  aria-label={'查看需求 ' + board.id}
+                  onClick={() => (isFlow(board) ? a.go('canvas', board.id) : open('detail', board.id))}
+                >
+                  {title}
+                </Button>
+                <div className="ov-meta">
+                  <span title={board.id}>{board.id}</span>
+                  {waiting.has(board.id) ? (
+                    <b>待我处理</b>
+                  ) : board.unresolved?.length ? (
+                    <span>{board.unresolved.length} 项待确认</span>
+                  ) : board.prototype?.pages?.length ? (
+                    <span>{board.prototype.pages.length} 个页面</span>
+                  ) : null}
+                </div>
+              </div>
+              <RequirementState board={board} />
+              <HandbookLink board={board} />
+            </div>
+          )
+        })
       )}
     </Card>
   )
@@ -884,14 +937,6 @@ function BoardRow({ board: b, remove }) {
   const p = b.prototype
   const name = titleOf(b)
   const run = () => (flow ? a.go('canvas', b.id) : open('detail', b.id))
-  const state = b.needsDraft
-    ? '正文待更新'
-    : b.state || (p?.accepted ? '原型已确认' : p?.feedback ? '待调整' : '澄清中')
-  const stateColor = ['已确认', '原型已确认'].includes(state)
-    ? 'green'
-    : ['澄清中', '待补充'].includes(state)
-      ? 'blue'
-      : 'orange'
   const source = b.requirementText || b.goal || p?.note || b.boundary
   const meta = flow
     ? [p.pages.length + ' 个页面', (p.comments?.length || 0) + ' 条标注', 'v' + p.version]
@@ -899,7 +944,9 @@ function BoardRow({ board: b, remove }) {
   const controls = (
     <Space className="br-controls" size={6}>
       {store?.showcases?.includes(b.id) && (
-        <Button type="primary" onClick={() => open('showcase', b.id)}>前端演示</Button>
+        <Button type="primary" onClick={() => open('showcase', b.id)}>
+          前端演示
+        </Button>
       )}
       {flow && (
         <Tooltip title="查看需求原文">
@@ -943,13 +990,12 @@ function BoardRow({ board: b, remove }) {
           <Text strong title={name}>
             {name}
           </Text>
-          <Tag color={stateColor} bordered={false}>
-            {state}
-          </Tag>
+          <RequirementState board={b} />
         </div>
         {source && <Text className="br-summary">{source.slice(0, 180).replace(/\s+/g, ' ').trim()}</Text>}
         <div className="br-meta">
           <span>{b.id}</span>
+          <HandbookLink board={b} />
           {meta.map((label) => (
             <span key={label}>{label}</span>
           ))}
@@ -1134,49 +1180,49 @@ function Detail({ id, close }) {
     </Requirement>
   )
 }
-function Events({ full = false }) {
-  const { d, a, boards, open } = usePortal()
+function RecentWork() {
+  const { a, boards, store } = usePortal()
+  const rows = store?.recentWork
   return (
-    <Card
-      title={full ? '最近 15 条记录' : '最近动态'}
-      extra={!full && <Link onClick={() => a.go('activity')}>全部动态</Link>}
-    >
-      {!d.doc.events.length ? (
-        <Blank text="还没有协作记录" Icon={Clock3} />
+    <Card title="最近工作" extra={<Link onClick={() => a.go('worklog')}>查看工作日志</Link>}>
+      {store?.error ? (
+        <Alert
+          type="warning"
+          message="工作日志暂不可用"
+          action={<Button onClick={window.PatrolUI.refresh}>重试</Button>}
+        />
+      ) : !rows ? (
+        <Skeleton active paragraph={{ rows: 2 }} />
+      ) : !rows.length ? (
+        <Blank text="当前版本暂无工作记录" Icon={Clock3} />
       ) : (
         <div className="pa-events">
-          {d.doc.events.slice(0, full ? 15 : 5).map((e, i) => {
-            const b = boards.find((b) => b.id === e.id)
+          {rows.map((e, i) => {
+            const board = e.id && boards.find((b) => b.id === e.id)
+            const stamp = new Date(e.time + 8 * 3600000).toISOString().slice(5, 16).replace('T', ' ')
             return (
-              <div key={i} className="pa-line">
-                <Avatar size={31}>{Array.from(e.by || '项')[0]}</Avatar>
+              <div className="pa-line" key={i}>
+                <Avatar size={30}>{Array.from(e.actor)[0]}</Avatar>
                 <div className="pa-fill">
-                  <b>{e.by}</b> <Text type="secondary">{actions[e.op] || '更新协作记录'}</Text>{' '}
-                  {b ? (
+                  <div className="ov-work">
+                    <strong>{e.actor}</strong>
+                    <span title={e.work}>{e.work}</span>
+                  </div>
+                  {board ? (
                     <Button
                       size="small"
                       type="link"
-                      onClick={() => (isFlow(b) ? a.go('canvas', b.id) : open('detail', b.id))}
+                      title={board.id}
+                      onClick={() => a.go('development', board.id)}
                     >
-                      {titleOf(b)}
+                      {titleOf(board)}
                     </Button>
                   ) : (
-                    e.id
+                    <Text type="secondary">{e.area}</Text>
                   )}
-                  <div>
-                    <Text type="secondary">
-                      {roles[e.role] || '项目'}
-                      {e.route === 'mcp' ? ' · Agent' : ''}
-                    </Text>
-                  </div>
                 </div>
-                <Text type="secondary">
-                  {new Date(e.time).toLocaleString('zh-CN', {
-                    month: 'numeric',
-                    day: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit',
-                  })}
+                <Text type="secondary" title="UTC+8">
+                  {stamp}
                 </Text>
               </div>
             )
@@ -1187,6 +1233,7 @@ function Events({ full = false }) {
   )
 }
 const actionable = (t) => !t.notice || t.kind.startsWith('assign_')
+const needsAttention = (t) => actionable(t) && t.runner !== 'host'
 function taskBadge(t) {
   if (t.kind.startsWith('assign_')) return ['orange', '待分派']
   if (t.runner) return ['purple', t.runner === 'host' ? '核实中' : '正在查资料']
@@ -1202,7 +1249,7 @@ function CollaborationInbox() {
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const lock = useRef(false)
-  const waiting = tasks.filter((t) => actionable(t) && t.runner !== 'host')
+  const waiting = tasks.filter(needsAttention)
   const working = tasks.filter((t) => actionable(t) && t.runner === 'host')
   const feedback = tasks.filter((t) => !actionable(t))
   const groups = { all: tasks, todo: waiting, running: working, feedback, history: mine?.handoffs || [] }
@@ -1300,8 +1347,14 @@ function CollaborationInbox() {
 
 function Tasks() {
   const { a, open, boards, tasks, mine } = usePortal()
+  const waiting = tasks.filter(needsAttention)
+  const ordered = [...new Set([...waiting, ...tasks])]
   return (
-    <Card title="我的协作" extra={<Link onClick={() => a.go('collab')}>全部</Link>}>
+    <Card
+      className="ov-tasks"
+      title={<>我的协作{waiting.length > 0 && <small>{waiting.length} 项待处理</small>}</>}
+      extra={<Link onClick={() => a.go('collab')}>查看全部</Link>}
+    >
       {!mine ? (
         <Skeleton active paragraph={{ rows: 2 }} />
       ) : mine.error ? (
@@ -1313,7 +1366,7 @@ function Tasks() {
       ) : !tasks.length ? (
         <Blank text="当前没有待处理的协作" Icon={ClipboardCheck} />
       ) : (
-        tasks.slice(0, 4).map((t) => {
+        ordered.slice(0, 4).map((t) => {
           const target =
             ['point', 'assign_point', 'feedback'].includes(t.kind) &&
             t.number != null &&
@@ -1326,6 +1379,7 @@ function Tasks() {
                   {roles[t.target || t.role]} {t.number ? '#' + t.number : t.id}
                 </Text>
               </Space>
+              {t.title && <strong title={t.id}>{t.title}</strong>}
               <div>{t.question}</div>
               {t.answer && <Text type="secondary">{t.answer}</Text>}
               <Space>
@@ -1339,9 +1393,11 @@ function Tasks() {
     </Card>
   )
 }
+const isDocumentView = (view) => view === 'worklog' || documentStages.includes(view)
+
 function Body() {
   const [knowledgeActions, setKnowledgeActions] = useState(null)
-  const { d, a, open, store, tab, setTab } = usePortal(),
+  const { d, a, open, boards, store, tab, setTab } = usePortal(),
     { view, selection: s, doc } = d
   if (!s) return <Projects />
   if (!doc)
@@ -1360,17 +1416,26 @@ function Body() {
         )}
       </div>
     )
+  if (isDocumentView(view))
+    return (
+      <ProjectDocuments
+        key={s.project.projectNo + '/' + s.version.id}
+        a={a}
+        selection={s}
+        edition={doc.edition}
+        stage={view === 'worklog' ? 'log' : view}
+      />
+    )
   const overview = view === 'overview'
-  const activity = ['activity', 'changes'].includes(view)
   return (
     <>
       <div className="pa-line pa-head">
         <div>
-          <Title level={3}>{overview ? s.version.title : pages[view][0]}</Title>
+          <Title level={3}>{pages[view][0]}</Title>
           {overview ? (
             <Space wrap>
               <Text type="secondary">
-                {s.project.projectNo} / {s.version.id}
+                {s.version.title} · {s.project.projectNo} / {s.version.id}
               </Text>
               <Divider type="vertical" />
               <RoleTags values={s.project.roles} />
@@ -1406,7 +1471,7 @@ function Body() {
               新建澄清
             </Button>
           )}
-          {(view === 'collab' || activity) && (
+          {view === 'collab' && (
             <Button
               icon={icon(RefreshCw)}
               onClick={() => {
@@ -1414,7 +1479,7 @@ function Body() {
                 window.PatrolUI.refresh()
               }}
             >
-              {activity ? '刷新动态' : '刷新待办'}
+              刷新待办
             </Button>
           )}
         </Space>
@@ -1422,8 +1487,8 @@ function Body() {
       {overview && (
         <div className="pa-grid">
           <div className="pa-stack">
-            <OverviewCover />
-            <Events />
+            <VersionRequirements />
+            <RecentWork />
           </div>
           <div className="pa-stack">
             <Tasks />
@@ -1435,22 +1500,11 @@ function Body() {
       {view === 'designs' && (
         <Designs key={s.project.projectNo + '/' + s.version.id} a={a} doc={doc} selection={s} />
       )}
-      {view === 'technical' && <Technical key={s.project.projectNo + '/' + s.version.id} a={a} selection={s} />}
-      {view === 'collab' && <CollaborationInbox />}
-      {activity && (
-        <Segmented
-          className="pa-audit-switch"
-          aria-label="动态类型"
-          value={view}
-          onChange={(value) => a.go(value)}
-          options={[
-            { value: 'activity', label: '协作动态' },
-            { value: 'changes', label: '变更记录' },
-          ]}
-        />
+      {view === 'technical' && (
+        <Technical boards={boards} key={s.project.projectNo + '/' + s.version.id} a={a} selection={s} />
       )}
-      {view === 'activity' && <Events full />}
-      {['knowledge', 'members', 'changes', 'settings'].includes(view) &&
+      {view === 'collab' && <CollaborationInbox />}
+      {['knowledge', 'members', 'settings'].includes(view) &&
         (!store ? (
           <Skeleton active />
         ) : store.error ? (
@@ -1459,10 +1513,6 @@ function Body() {
             title="暂时无法读取项目资料"
             extra={<Button onClick={window.PatrolUI.refresh}>重试</Button>}
           />
-        ) : view === 'changes' ? (
-          <Card>
-            <HistoryPanel data={store} />
-          </Card>
         ) : view === 'settings' ? (
           <ProjectSettings store={store} />
         ) : view === 'knowledge' ? (
@@ -1664,7 +1714,7 @@ function Shell({ d, a }) {
     }
   }, [d.view, d.doc, tick])
   const open = (name, arg, focusTopic) =>
-    name === 'workspace' && arg === 'history' ? a.go('changes') : dialog({ name, arg, focusTopic })
+    name === 'workspace' && arg === 'history' ? a.go('worklog') : dialog({ name, arg, focusTopic })
   const close = () => {
     dialog(null)
     refresh((t) => t + 1)
@@ -1681,7 +1731,7 @@ function Shell({ d, a }) {
             {d.view !== 'canvas' ? (
               <div className="pa-layout">
                 {d.selection && <Rail />}
-                <div className="pa-scroll" key={d.view}>
+                <div className="pa-scroll" key={isDocumentView(d.view) ? 'reader' : d.view}>
                   <div className="pa-content">
                     {d.note && (
                       <Alert showIcon type="warning" message={d.note} style={{ marginBottom: 20 }} />

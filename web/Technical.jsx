@@ -7,6 +7,7 @@ import {
   Flex,
   Table,
   Drawer,
+  Dropdown,
   Modal,
   Upload,
   Typography,
@@ -19,6 +20,7 @@ import {
   Result,
 } from 'antd'
 import { UploadOutlined, DownloadOutlined, ReloadOutlined } from '@ant-design/icons'
+import { saveDocument, technicalExport } from './documentExport.js'
 import { readTemplate } from './technicalTemplate.js'
 
 const { Text } = Typography
@@ -46,15 +48,7 @@ const pre = {
   lineHeight: 1.85,
   fontFamily: 'inherit',
 }
-function download(doc) {
-  const url = URL.createObjectURL(new Blob([doc.markdown], { type: 'text/markdown;charset=utf-8' }))
-  const a = document.createElement('a')
-  a.href = url
-  a.download = 'design-' + doc.id + '-' + doc.route.slice(0, 8) + '-v' + doc.revision + '.md'
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-export function Technical({ selection, a }) {
+export function Technical({ selection, a, boards }) {
   const { message } = App.useApp()
   const [state, set] = useState(null),
     [failed, fail] = useState(false),
@@ -118,9 +112,7 @@ export function Technical({ selection, a }) {
     }
   }
   if (failed)
-    return (
-      <Result status="warning" title="无法读取后端设计" extra={<Button onClick={reload}>重试</Button>} />
-    )
+    return <Result status="warning" title="无法读取接口设计" extra={<Button onClick={reload}>重试</Button>} />
   if (!state) return <Card loading />
   const latest = state.documents.find((d) => d.plan === current?.plan && d.route === current?.route)
   const doc = history || latest
@@ -166,7 +158,18 @@ export function Technical({ selection, a }) {
             render: (_, d) => (
               <>
                 <Text type="secondary">{d.id}　</Text>
-                {d.title}
+                {!d.archived && boards.some((board) => board.id === d.id) ? (
+                  <Button
+                    type="link"
+                    className="pa-chapter-link"
+                    aria-label={'打开开发手册 ' + d.id}
+                    onClick={() => a.go('development', d.id)}
+                  >
+                    {d.title}
+                  </Button>
+                ) : (
+                  d.title
+                )}
               </>
             ),
           },
@@ -242,7 +245,7 @@ export function Technical({ selection, a }) {
       </Modal>
       <Drawer
         width={780}
-        title={doc?.service + ' · 后端设计'}
+        title={doc?.service + ' · 接口设计'}
         open={!!latest}
         onClose={() => {
           request.current++
@@ -262,9 +265,18 @@ export function Technical({ selection, a }) {
                   value: latest.revision - i,
                 }))}
               />
-              <Button icon={<DownloadOutlined />} onClick={() => download(doc)}>
-                导出 MD
-              </Button>
+              <Dropdown
+                trigger={['click']}
+                menu={{
+                  items: [
+                    { key: 'md', label: 'Markdown (.md)' },
+                    { key: 'html', label: '离线网页 (.html)' },
+                  ],
+                  onClick: ({ key }) => saveDocument(technicalExport(doc, key), key),
+                }}
+              >
+                <Button icon={<DownloadOutlined />}>下载</Button>
+              </Dropdown>
             </Space>
           )
         }
